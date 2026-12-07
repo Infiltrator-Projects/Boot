@@ -80,9 +80,9 @@ static ProviderLoadResult load_provider(EFI_FILE_PROTOCOL *dir,EFI_FILE_INFO *en
 
     memstatus=BootV2UefiMemoryInit(&p->memory,NULL,BootV2Authenticate);
     if(memstatus!=EFI_SUCCESS){
-        LOG(1,LOG_LINE_NORMAL,L"Common V2 unavailable: firmware memory attribute protocol status %r",memstatus);
+        LOG(1,LOG_LINE_NORMAL,L"Common V2 unavailable: memory allocation status %r",memstatus);
         FreePool(p);
-        return PROVIDER_STOP; /* Same firmware protocol for every provider. */
+        return PROVIDER_STOP;
     }
 
     /* Enforce the aggregate budget before any page allocation, not after

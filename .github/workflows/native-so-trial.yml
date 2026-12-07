@@ -1,0 +1,53 @@
+name: Native SO runtime trial
+on:
+  push:
+    branches: [native-so-restart]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Infiltrator-Projects/Libraries
+          ref: 225e640ebed5351b1481bfbeef1a6144ca5146e7
+          path: .common-v2
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Infiltrator-Projects/Filesystem-EXT4
+          ref: 563b85674fdcdd2d7ea467ce369254bc566b319d
+          path: .provider-ext4
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Infiltrator-Projects/Filesystem-NTFS
+          ref: c27b4cae8dc1fc27b14fb94c7638ca81e93f886e
+          path: .provider-ntfs
+          persist-credentials: false
+      - name: Install prerequisites
+        run: |
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- install -y --no-install-recommends build-essential binutils gnu-efi cmake e2fsprogs ntfs-3g qemu-system-x86 ovmf dosfstools mtools gdisk efitools sbsigntool openssl
+      - name: Build and qualify native ELF
+        run: |
+          test "$(git hash-object "$PWD/.common-v2/include/infiltratr/filesystem_module_v2.h")" = 90730b68a53ecf6a6e304c789501f29c17c728c7
+          export COMMON_INCLUDE_DIR="$PWD/.common-v2/include"
+          bash -n packaging/boot-native-installer.run
+          bash tests/host-common-v2-elf.sh
+          bash tests/host-common-v2-storage.sh
+          bash tests/host-common-v2-trust.sh
+          bash tests/host-common-v2-module.sh
+          cmake -S .provider-ext4/module/firmware -B .provider-ext4-build -DCOMMON_INCLUDE_DIR="$COMMON_INCLUDE_DIR"
+          cmake --build .provider-ext4-build
+          cmake -S .provider-ntfs/module/firmware -B .provider-ntfs-build -DCOMMON_INCLUDE_DIR="$COMMON_INCLUDE_DIR"
+          cmake --build .provider-ntfs-build
+          python3 packaging/boot-local-trust.py src/core/common_v2_local_trust.h .provider-ntfs-build/NTFS.so
+          make COMMON_V2_INCLUDE="$COMMON_INCLUDE_DIR" gnuefi
+          export EXT4_FIRMWARE="$PWD/.provider-ext4-build/EXT4.so"
+          export NTFS_FIRMWARE="$PWD/.provider-ntfs-build/NTFS.so"
+          export BOOT_TEST_LOCAL_NTFS=1
+          bash tests/ovmf-common-v2.sh

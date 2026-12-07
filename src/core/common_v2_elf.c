@@ -460,3 +460,8 @@ int boot_v2_trust_digest(const void *db,size_t dbn,const void *dbx,size_t dbxn,c
     if(!digest || database(db,dbn,digest)!=1 || database(dbx,dbxn,digest)!=0) return -1;
     return 0;
 }
+
+int boot_v2_digest_not_revoked(const void *dbx,size_t n,const uint8_t digest[32])
+{
+    return digest&&n&&database(dbx,n,digest)==0?0:-1;
+}

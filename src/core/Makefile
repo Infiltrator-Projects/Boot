@@ -54,6 +54,8 @@ all: $(TARGET)
 # forward into the executable firmware image.
 $(filter common_v2%.o,$(OBJS)): common_v2_core.h common_v2.h common_v2_internal.h
 
+common_v2_uefi.o: common_v2_local_trust.h
+
 $(OBJS): boot_services.h boot_ui.h boot_loaders.h global.h
 
 $(SHLIB_TARGET): $(OBJS)

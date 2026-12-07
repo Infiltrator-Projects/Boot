@@ -5,13 +5,11 @@
 #include "common_v2.h"
 
 typedef struct {
-    VOID *protocol;
     EFI_STATUS last_status;
     BootV2Memory memory;
     BootV2ElfHost host;
 } BootV2UefiMemory;
-/* Requires the UEFI Memory Attribute Protocol and an independent, real
- * authentication callback. Unsupported firmware leaves EFI loading intact. */
+/* Standard UEFI loader-code allocation; no optional memory protocol. */
 EFI_STATUS BootV2UefiMemoryInit(BootV2UefiMemory *,void *,
                               int (*)(void *,const void *,size_t));
 
@@ -31,9 +29,7 @@ typedef struct {
 EFI_STATUS BootV2UefiStorageInit(BootV2UefiStorage *, EFI_HANDLE);
 VOID BootV2UefiStorageClose(BootV2UefiStorage *);
 
-/* Authenticate an exact ELF SHA-256 digest using explicitly enrolled
- * firmware db hash entries, with dbx taking precedence. Never trusts a
- * companion checksum, an unverified MOK file, or Setup Mode variables. */
+/* Secure Boot off: raw ELF. Secure Boot on: digest in signed BOOT or db. */
 int BootV2Authenticate(VOID *,const void *,size_t);
 
 typedef struct BootV2Provider {

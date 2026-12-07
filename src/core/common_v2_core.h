@@ -7,8 +7,8 @@
 /* Restricted AMD64 SysV ELF profile. The host must own the immutable input
  * buffer throughout loading. Authentication must verify that exact buffer
  * against an independently trusted policy, not a digest stored beside it.
- * reserve supplies page-aligned RW/NX memory; protect changes page attributes
- * and release destroys the complete reservation, including on partial failure.
+ * reserve supplies page-aligned memory; protect validates logical ELF regions.
+ * release destroys the complete reservation, including on partial failure.
  * None of these callbacks is a Common filesystem ABI; this is BOOT-private. */
 typedef struct {
     void *context;
@@ -33,12 +33,13 @@ typedef struct {
     BootV2ElfRegion regions[BOOT_V2_ELF_MAX_SEGMENTS];
 } BootV2ElfImage;
 /* Check a pointer against actual loaded segment bytes and final permissions,
- * not just the reservation. Executable checks also exclude BSS and padding. */
+ * not just the reservation. Executable checks also exclude BSS and padding.
+ * Region flags describe the ELF image, not guaranteed hardware protection. */
 int boot_v2_elf_contains(const BootV2ElfImage *, uintptr_t, size_t,
                          unsigned required, unsigned forbidden);
 
 /* Returns zero only after authentication, mapping, relocation, exact export
- * lookup and memory protection. Never calls module code. Caller must still
+ * lookup and logical permission validation. Never calls module code. Caller must still
  * validate the canonical V2 descriptor before exposing a volume. */
 int boot_v2_elf_load(const BootV2ElfHost *, const void *, size_t, BootV2ElfImage *);
 void boot_v2_elf_unload(const BootV2ElfHost *, BootV2ElfImage *);
@@ -112,4 +113,5 @@ void boot_v2_sha256(const void *,size_t,uint8_t digest[32]);
  * and a valid revocation database does not. Unknown signature types are
  * not interpreted as raw SHA-256 hashes. Malformed lists reject entirely. */
 int boot_v2_trust_digest(const void *,size_t,const void *,size_t,const uint8_t[32]);
+int boot_v2_digest_not_revoked(const void *,size_t,const uint8_t[32]);
 #endif

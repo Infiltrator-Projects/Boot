@@ -44,7 +44,9 @@ owner=d822c2b1-26aa-44a4-9b47-409ca837118f
 cert-to-efi-sig-list -g "$owner" "$work/cert.pem" "$work/cert.esl"
 cp "$work/cert.esl" "$work/db.esl"
 "$work/esl" "$ext4" >> "$work/db.esl"
-"$work/esl" "$ntfs" >> "$work/db.esl"
+if [[ "${BOOT_TEST_LOCAL_NTFS:-0}" != 1 ]]; then
+    "$work/esl" "$ntfs" >> "$work/db.esl"
+fi
 if [[ -n "$extra" ]]; then "$work/esl" "$extra" >> "$work/db.esl"; fi
 if [[ -n "$overlap" ]]; then
     "$work/esl" "$overlap" >> "$work/db.esl"
@@ -191,9 +193,6 @@ cp "$ovmf/OVMF_VARS_4M.fd" "$work/vars.fd"
 qemu=(
  qemu-system-x86_64 -machine q35,smm=on,accel=tcg -cpu max -m 1024
  -global driver=cfi.pflash01,property=secure,value=on
- # Debian's Secure Boot OVMF disables the standard memory-attribute
- # protocol by default; explicitly retain the protocol in this test VM.
- -fw_cfg name=opt/org.tianocore/UninstallMemAttrProtocol,string=no
  -display none -monitor none -net none -no-reboot
  -drive "if=pflash,format=raw,readonly=on,file=$ovmf/OVMF_CODE_4M.secboot.fd"
  -drive "if=pflash,format=raw,file=$work/vars.fd"

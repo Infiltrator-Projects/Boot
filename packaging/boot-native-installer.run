@@ -76,6 +76,19 @@ git -C "$work/Libraries" fetch --quiet --depth 1 origin "$common_sha"
 git -C "$work/Libraries" checkout --quiet --detach FETCH_HEAD
 [[ $(git -C "$work/Libraries" rev-parse HEAD) == "$common_sha" ]]
 [[ $(git hash-object "$work/Libraries/include/infiltratr/filesystem_module_v2.h") == 90730b68a53ecf6a6e304c789501f29c17c728c7 ]]
+# Explicit, single-module runtime qualification only. Normal installations
+# remain independent of filesystem packages and never select a module.
+if [[ "${BOOT_TEST_NTFS:-0}" == 1 ]]; then
+    test -s /System/Filesystems/NTFS.so
+    test -d /boot/efi/EFI/InfiltratorOS/BOOT
+    mountpoint -q /boot/efi
+    objcopy --dump-section ".infiltrator_boot=$work/NTFS.so" /System/Filesystems/NTFS.so /dev/null
+    test -s "$work/NTFS.so"
+    python3 packaging/boot-local-trust.py src/core/common_v2_local_trust.h "$work/NTFS.so"
+    backup=$(mktemp -d /root/boot-v2-backup.XXXXXX)
+    cp -a /boot/efi/EFI/InfiltratorOS/BOOT "$backup/"
+    echo "Previous BOOT saved in $backup/BOOT"
+fi
 echo "Building BOOT natively from source commit $SOURCE_SHA..."
 printf 'sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md\nboot,1,Infiltrator-Projects,boot,%s,https://github.com/Infiltrator-Projects/Boot\n' "$RELEASE_VERSION" > packaging/boot-sbat-release.csv
 make COMMON_V2_INCLUDE="$work/Libraries/include" BOOT_SBAT_CSV=packaging/boot-sbat-release.csv CFLAGS="-O2 -march=native -mtune=native -mgeneral-regs-only -fno-stack-protector -fshort-wchar -fno-strict-aliasing -fno-tree-loop-distribute-patterns -Wall -DBOOT_RELEASE_VERSION='L\"$RELEASE_VERSION\"'" gnuefi
@@ -1539,4 +1552,14 @@ if [[ "$InstallDir" == /tmp/boot_install ]] ; then
    rmdir "$InstallDir"
 fi
 
+if [[ "${BOOT_TEST_NTFS:-0}" == 1 && "$InstallationFailed" == 0 ]]; then
+   module="$InstallDir/$TargetDir/drivers_$Platform/NTFS.so"
+   if ! install -m 0644 "$work/NTFS.so" "$module" || ! cmp -s "$work/NTFS.so" "$module"; then
+      echo "BOOT test module installation failed; backup: $backup/BOOT" >&2
+      exit 1
+   fi
+   sync
+   echo "NTFS test payload installed. No extra signatures or firmware enrolment."
+   echo "Reboot manually to test."
+fi
 exit "$InstallationFailed"
