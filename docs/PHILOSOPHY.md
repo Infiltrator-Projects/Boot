@@ -22,6 +22,8 @@ In BOOT this means an art-directed firmware screen, thoughtfully placed icons, b
 6. **One supplied official identity.** BOOT ships the InfiltratorOS default artwork, not a library of alternative themes. Users retain the ability to select their own PNG/JPEG assets or no image assets through `boot.conf`. A cosmetic redesign must leave discovery, recovery and boot safety intact.
 7. **Protect successful behaviour.** Changes to BOOT's filesystem drivers, EFI dispatch, installer and NVRAM handling require evidence that the existing direct-kernel and alternative firmware paths are preserved. Do not replace working internals merely to tidy their presentation.
 
+8. **Additive filesystem capability.** Retain the six working EFI filesystem drivers while developing independent Common V2 freestanding ELF modules. Filesystem projects own their module implementation and deployment; BOOT owns generic loading, trust, storage and discovery. Reduce needless source fragmentation without deleting working capability or weakening verification.
+
 ## Documentation and source commentary
 
 Technical documentation should meet a postgraduate engineering standard: contracts, invariants, ownership, preconditions, failure/recovery semantics, real validation and known gaps. Historical text must not be mistaken for current executable truth.

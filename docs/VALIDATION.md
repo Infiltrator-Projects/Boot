@@ -2,7 +2,7 @@
 
 ## Authority and scope
 
-The authoritative automated verification path is [`.github/workflows/boot.yml`](../.github/workflows/boot.yml). It builds and tests the exact pushed revision and, if the release-publication step also succeeds, publishes an AMD64 stable GitHub release (release classification does not imply physical-hardware qualification). A passed workflow is evidence for the named automated contracts, **not** certification for every physical firmware or operating system.
+Automatic `.github/workflows/boot.yml` builds, packages and publishes BOOT. `.github/workflows/boot-regression.yml` is a separate manual regression workflow; `common-v2-development.yml` provides separate development and ecosystem qualification. Publication is not gated by these regression suites and is not evidence that they ran on the published revision. A passed workflow is evidence only for the named automated contracts, **not** certification for every physical firmware or operating system.
 
 This repository does not use System Monitor's `make check` contract. Here, compilation is provided by `make gnuefi` and the dedicated executable regression scripts live in `tests/`. Test names should be read alongside their fixtures and assertions, not as broader promises.
 
@@ -10,7 +10,7 @@ This repository does not use System Monitor's `make check` contract. Here, compi
 
 | Stage | Executable owner | What it establishes | What it does not establish |
 | --- | --- | --- | --- |
-| Repository/layout assertions | `.github/workflows/boot.yml` | Required source/build paths and key installer/driver call sites exist | Functional correctness of every call site |
+| Repository/layout assertions | `.github/workflows/boot-regression.yml` | Required source/build paths and key installer/driver call sites exist | Functional correctness of every call site |
 | Standard GNU-EFI compilation | `Makefile` and workflow | EFI application and six required drivers compile into PE32+ artifacts | Bootability on arbitrary machines |
 | Native CPU build profile | Workflow's native-build step | Selected x86-64 CPU-native flags produce the EFI application and drivers | Cross-machine CPU compatibility for the built binary |
 | Release-package verification | `packaging/build-release.sh`, `packaging/test-release.sh` | Installed `.deb` payload and `postinst`, pinned native `.run` source, required drivers and SHA256SUMS | Native installation on a physical ESP |
@@ -28,7 +28,7 @@ The subsequent comment-only source revisions do not themselves supply additional
 
 ### Native build
 
-The top-level `Makefile` calls the required GNU-EFI library, BOOT executable and filesystem driver targets. The CI build verifies `boot/boot_x64.efi` and each of `ext2`, `ext4`, `reiserfs`, `iso9660`, `hfs` and `btrfs` in `drivers_x64/`. The workflow also exercises a CPU-native flag configuration in a disposable build environment. A successful compile provides **binary-format and link evidence**, not a runtime filesystem read proof.
+The top-level `Makefile` calls the required GNU-EFI library, BOOT executable and filesystem driver targets. The CI build verifies `boot/boot_x64.efi` and each of `ext2`, `ext4`, `reiserfs`, `iso9660`, `hfs` and `btrfs` in `drivers_x64/`. The manual regression workflow also exercises a CPU-native flag configuration in a disposable build environment. A successful compile provides **binary-format and link evidence**, not a runtime filesystem read proof.
 
 ### Release integrity
 
@@ -77,13 +77,13 @@ Real-machine testing is required to establish outcomes the virtual tests cannot 
 
 A single successful direct Linux Mint boot on an EXT4 volume is an observed outcome, not a comprehensive compatibility matrix. Reports should distinguish successful menu discovery, EFI image launch, kernel handoff and complete OS startup.
 
-## Common V2 qualification gap
+## Common V2 implementation and qualification
 
-Historical FAT12/FAT16 provider records and the Kernel README describe a generic Common V2 ELF/UEFI bridge and OVMF kernel handoffs (Kernel identifies BOOT 0.1.39 for FAT16). Those records refer to earlier integration work; the current BOOT tree builds the separate EFI drivers and does not contain the previously referenced `tests/test_so_boot.py` qualification entry point. Do not transfer historical results to this revision. Restoring and qualifying the generic V2-only loader, then testing each provider, remains open.
+BOOT retains all six existing EFI filesystem drivers. Common V2 freestanding AMD64 ELF `.so` modules are an additional, independently managed filesystem path, not a replacement for the EFI drivers. Existing readable EFI volumes retain precedence. BOOT itself discovers, authenticates, maps and mounts eligible modules at runtime; the filesystem projects own module implementation and deployment.
 
-The scope of the previous experiments is read-only firmware access and guest initramfs handoff, not generic kernel-side `.so` execution, read/write qualification or physical hardware support.
+Development run [45981675307](https://github.com/Infiltrator-Projects/Boot/actions/runs/45981675307) passed at `70ac98f3`, including canonical ABI and ELF tests, GNU-EFI linking, real EXT4/NTFS media, signed EFI and Linux execution through native NTFS, EXT4, OMFS and UDF, overlapping-claim rejection and EFI driver coexistence. This evidence is for its exact tested revision and pinned provider profiles, not universal bootability or proof for later commits. Historical FAT12/FAT16 results are likewise revision-specific. See [Common V2 development](COMMON_V2_DEVELOPMENT.md).
 
-At this revision, the released BOOT builds the original EFI filesystem drivers rather than a verified Common V2 `.so`-based firmware module loader. Full V2 compliance would require explicit ABI conformance tests, freestanding build checks, image authentication and dependency handling, module execution proofs and representative read-path tests for each filesystem. No such end-to-end guarantee is asserted by the current test suite.
+The published v0.1.698 build at `c873f170` completed [publication run 45988242754](https://github.com/Infiltrator-Projects/Boot/actions/runs/45988242754) without the manual regression suite. Further exact-revision, physical hardware, provider-specific and InfiltratorFS 0.20 qualification remains outstanding. The existing firmware path is read-only; no kernel-side hosted `.so` execution or write durability claim follows.
 
 ## Interpretation of source-level contracts
 
@@ -199,7 +199,7 @@ The table distinguishes *existing fixture coverage* from *missing tests*. It doe
 | Network discovery and multi-volume tools | A network-volume allocation check is implemented | Verify launch failures, iPXE exit data, pool-failure handling and same-directory discovery on distinct volumes |
 | Controller reconnect topology | `boot/driver_support.c` now requests the selected controller's index from its own handle snapshot | Synthetic databases with differing enumeration counts and orders to verify correct classification and stale-handle skipping |
 | Secure Boot signing and key maintenance | Installer and healthcheck contain key generation, signing and enrollment operations | Fixture-driven status, passphrase, error and re-enrollment cases; firmware/shim validation on representative physical trust configurations |
-| Common V2 filesystem ABI | No end-to-end BOOT V2 module validation in this revision | Exact V2 ABI conformance, shared implementation, freestanding build, authentication, load and representative read-path tests |
+| Common V2 filesystem ABI | Development run 45981675307 at `70ac98f3`: ABI, freestanding mapping, trust, representative real reads and signed boot tests passed | Repeat exact-revision tests; expand provider-specific, physical firmware and production InfiltratorFS 0.20 coverage |
 | Firmware menu boot-order mutation | Source-isolated `tests/host-bootorder-regressions.sh` checks unique-first no-op, duplicate cleanup, promotion, missing options, malformed variables and read/write failures | Real UEFI menu interactions, OOM injection into temporary menu allocations, NVRAM fault injection and partial-update recovery on physical firmware |
 
 ### Reproducible checks and their limits
@@ -345,7 +345,7 @@ implementation gaps rather than completed safety fixes.
 
 These checks are independent of whether an unrelated workflow succeeds at
 compilation or displays a boot menu. They also remain distinct from the planned
-Common V2-only filesystem ABI work.
+additive Common V2 filesystem ABI work.
 
 ## Commentary review: specific unresolved proof obligations
 

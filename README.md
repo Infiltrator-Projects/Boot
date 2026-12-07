@@ -8,9 +8,9 @@ BOOT presents detected operating-system and loader choices from the firmware env
 
 The present source is a BOOT-branded UEFI application descended from an established boot-manager implementation built with GNU-EFI. The first-row operating-system menu, loader scanning, EFI launch path, Linux direct-kernel support, filesystem-driver loading and graphical presentation are implemented in `boot/` and associated libraries.
 
-The standard AMD64 build produces `boot/boot_x64.efi` and six EFI filesystem drivers: EXT2, EXT4, ReiserFS, ISO 9660, HFS-family and Btrfs. Drivers are built from `filesystems/` and installed under BOOT's dedicated `drivers_x64/` directory. These are the **current UEFI drivers**; their existence must not be represented as proof that BOOT already loads Common V2 filesystem `.so` modules. The Common V2-only transition is not complete in this source revision.
+The standard AMD64 release build produces `boot/boot_x64.efi` and six PE/COFF EFI filesystem drivers: EXT2, EXT4, ReiserFS, ISO 9660, HFS-family and Btrfs. Drivers are built from `filesystems/` and installed under BOOT's dedicated `drivers_x64/` directory. BOOT retains all six existing EFI filesystem drivers. Common V2 freestanding AMD64 ELF `.so` modules are an additional, independently managed filesystem path, not a replacement for the EFI drivers. Existing readable EFI volumes retain precedence. BOOT itself discovers, authenticates, maps and mounts eligible modules at runtime; the filesystem projects own module implementation and deployment.
 
-Historical FAT12/FAT16 provider records and the Kernel README describe a generic Common V2 ELF/UEFI bridge and OVMF kernel handoffs (Kernel identifies BOOT 0.1.39 for FAT16). Those records refer to earlier integration work; the current BOOT tree builds the separate EFI drivers and does not contain the previously referenced `tests/test_so_boot.py` qualification entry point. Do not transfer historical results to this revision. Restoring and qualifying the generic V2-only loader, then testing each provider, remains open. See [FAT12](https://github.com/Infiltrator-Projects/Filesystem-FAT12), [FAT16](https://github.com/Infiltrator-Projects/Filesystem-FAT16) and [Kernel](https://github.com/Infiltrator-Projects/Kernel).
+Both published installer paths compile the additional Common V2 loader against a pinned [Libraries](https://github.com/Infiltrator-Projects/Libraries) ABI header. The loader accepts qualified freestanding ELF payloads placed in `/EFI/InfiltratorOS/BOOT/drivers_x64/` by independent filesystem installers. A hosted Linux `.so` is not directly executable; a compatible firmware payload and explicit platform trust enrollment are required. BOOT supplies read-only UEFI Simple File System access through the same OS discovery and launch path. See [Common V2 development and evidence](docs/COMMON_V2_DEVELOPMENT.md) for qualification limits.
 
 The default configuration in `boot.conf-sample` hides GRUB's `grubx64.efi` and the standard EFI fallback loader from BOOT's graphical list, while leaving those files and their independent firmware boot paths in place. It prefers a directly discovered `vmlinuz` kernel when available. These display rules do not limit scanning to a particular number of installed operating systems.
 
@@ -23,21 +23,25 @@ BOOT ships the official InfiltratorOS artwork only. Its PNG/JPEG theme files are
 | Location | Responsibility |
 | --- | --- |
 | `boot/` | EFI entry point, discovery, configuration, menus, device/driver integration and EFI loader launch |
-| `filesystems/` | Current EFI filesystem driver implementations and build profiles |
+| `filesystems/` | Retained EFI filesystem driver implementations and build profiles |
+| `boot/common_v2_*` | Additive freestanding ELF loader, ABI, trust, storage, namespace and UEFI volume adapters |
 | `EfiLib/`, `libeg/`, `gzip/`, `mok/` | Firmware support, graphics, decompression and security-related integration |
 | `include/`, `icons/`, `fonts/`, `banners/`, `keys/` | Shared headers and bundled resources |
 | `boot-native-installer.run` | Sole native source-build-and-install program for the published AMD64 `.run` |
 | `packaging/` | Generic `.deb` installer and source-pinned native `.run` creation/verification |
 | `tests/` | Disposable installation, NVRAM and OVMF checks |
-| `.github/workflows/boot.yml` | Native build, qualification and release automation |
+| `.github/workflows/boot.yml` | Automatic build, packaging and publication |
+| `.github/workflows/boot-regression.yml` | Separate manual regression qualification |
 
 ## Build and release
 
 The GNU-EFI build is invoked with:
 
 ```sh
-make gnuefi
+make COMMON_V2_INCLUDE=/path/to/Libraries/include gnuefi
 ```
+
+Use the pinned Libraries commit and header identity recorded in the Common V2 documentation to reproduce the release build. `make gnuefi` without that include path builds the legacy EFI-only profile for comparison.
 
 It requires the firmware development toolchain and headers, and the required tools differ between a local build and the release workflow. Building alone does **not** install BOOT or alter firmware boot order.
 
@@ -47,13 +51,13 @@ Published `boot-VERSION-native-installer.run` files are different: executing one
 /EFI/InfiltratorOS/BOOT
 ```
 
-The installed executable is `BOOTX64.EFI`. Reinstallation replaces the contents of BOOT's dedicated directory, including its previous configuration; it does not remove the separate Windows, GRUB or `EFI/BOOT` firmware paths.
+The installed executable is `BOOTX64.EFI`. Reinstallation replaces the contents of BOOT's dedicated directory, including its previous configuration and all old filesystem modules; it does not remove the separate Windows, GRUB or `EFI/BOOT` firmware paths.
 
-The generic AMD64 `.deb` supplies the prebuilt EFI executable, six drivers and resources under `/usr/share/infiltrator-boot`. Its `postinst` installs them to the same fixed `/EFI/InfiltratorOS/BOOT` directory and registers BOOT first in UEFI BootOrder. It requires a mounted VFAT ESP and UEFI firmware access; it does not compile on the target host. A release publishes a `.run`, a `.deb` and `SHA256SUMS`; the release workflow publishes these as stable GitHub releases. This classification does not establish physical-hardware or production boot qualification.
+The generic AMD64 `.deb` supplies the prebuilt EFI executable, six EFI drivers and resources under `/usr/share/infiltrator-boot`. Its `postinst` installs them to the same fixed `/EFI/InfiltratorOS/BOOT` directory and registers BOOT first in UEFI BootOrder. It requires a mounted VFAT ESP and UEFI firmware access; it does not compile on the target host. Neither installer deploys independent `.so` modules, extracts hosted carriers or changes platform trust databases. Independent modules can be installed after BOOT. Releases contain a `.run`, a `.deb` and `SHA256SUMS`; publication alone is not production boot qualification.
 
 ## Verification and limits
 
-`.github/workflows/boot.yml` compiles the EFI executable and drivers, verifies the release files, exercises installation and firmware-entry safeguards on disposable fixtures, and starts BOOT in QEMU/OVMF to confirm that the main menu can be reached. These checks do not prove compatibility with every real firmware, operating system, filesystem variant, Secure Boot configuration or direct-kernel boot path. The maintained loader-discovery and firmware interfaces descend from an established UEFI boot-manager implementation, but BOOT's current build, configuration, packaging and local modifications need their own qualification; inherited history is not evidence that this revision has been tested on an arbitrary number of computers.
+Automatic `.github/workflows/boot.yml` builds, packages and publishes BOOT. `.github/workflows/boot-regression.yml` is a separate manual regression workflow; `common-v2-development.yml` provides separate development and ecosystem qualification. Publication is not gated by these regression suites and is not evidence that they ran on the published revision. The manual regression suite includes disposable ESP/NVRAM tests and OVMF menu smoke tests. Development run [45981675307](https://github.com/Infiltrator-Projects/Boot/actions/runs/45981675307) passed signed EFI/Linux boot and independent media tests at `70ac98f3`; release [v0.1.698](https://github.com/Infiltrator-Projects/Boot/releases/tag/v0.1.698) was built and published at `c873f170`, not fully requalified by that publication job. Physical hardware results remain separate.
 
 A 22 November 2026 source-comment and documentation pass added technical contracts without changing executable C statements, firmware-variable behaviour, installer scripts or filesystem ABIs. See [Validation](docs/VALIDATION.md) for the exact comparison and automated-run evidence.
 

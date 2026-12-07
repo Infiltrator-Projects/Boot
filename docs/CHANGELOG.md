@@ -2,6 +2,18 @@
 
 This file records changes supported by repository commits and existing release qualification. Version labels are assigned by GitHub Actions; a document-only commit does not itself establish a new functional boot capability.
 
+## 2026-12-07 — Documentation reconciliation
+
+- Clarified that independent Common V2 freestanding ELF modules extend, rather than replace, the six existing EFI drivers.
+- Recorded separate filesystem deployment, removal of old modules on BOOT reinstall and the distinction between automatic publication and manual regression qualification.
+- Documentation only; no runtime or installer changes claimed.
+
+## 2026-11-27 — Additive filesystem modules and independent publication
+
+- Common V2 native ELF loading, firmware trust, read-only storage and namespace publication coexist with traditional EFI drivers.
+- Development run 45981675307 passed at `70ac98f3`; installer independence and removal of old modules were established in `87bacba0`.
+- `c873f170` separated regression testing from publication; release v0.1.698 was built and published successfully without the full regression suite.
+
 ## 2026-11-22 — Decoder integration and full repository source inventory
 
 - Indexed all 366 tracked files from the pinned source revision:

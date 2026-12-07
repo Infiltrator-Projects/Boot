@@ -45,9 +45,9 @@ The current codebase originated from the original upstream boot-manager implemen
 
 UEFI firmware exposes device handles and protocols. BOOT performs firmware-stage discovery and uses EFI filesystem drivers to make additional volumes readable. The GNU-EFI make target builds the EFI application and the EXT2, EXT4, ReiserFS, ISO 9660, HFS-family and Btrfs drivers as separately built `*_x64.efi` files. The native installer requires each of these drivers and installs them beneath BOOT's own `drivers_x64/` folder.
 
-**Historical versus current evidence:** Historical FAT12/FAT16 provider records and the Kernel README describe a generic Common V2 ELF/UEFI bridge and OVMF kernel handoffs (Kernel identifies BOOT 0.1.39 for FAT16). Those records refer to earlier integration work; the current BOOT tree builds the separate EFI drivers and does not contain the previously referenced `tests/test_so_boot.py` qualification entry point. Do not transfer historical results to this revision. Restoring and qualifying the generic V2-only loader, then testing each provider, remains open.
+BOOT retains all six existing EFI filesystem drivers. Common V2 freestanding AMD64 ELF `.so` modules are an additional, independently managed filesystem path, not a replacement for the EFI drivers. Existing readable EFI volumes retain precedence. BOOT itself discovers, authenticates, maps and mounts eligible modules at runtime; the filesystem projects own module implementation and deployment. See [Common V2 development](COMMON_V2_DEVELOPMENT.md) for the precise ABI, platform trust and historical qualification evidence.
 
-This is the **current source filesystem integration**. It must not be conflated with the intended Infiltrator Common V2 filesystem interface. A Common V2 `.so`, a hosted filesystem driver, and a freestanding EFI firmware driver are different output types. Shared source or ABI compatibility cannot be inferred from identical filesystem names. The future V2 architecture requires explicit binary format, platform ABI, dependency, security, loading and read-path proofs; it is not declared completed here.
+At startup `boot/main.c` scans volumes, reads configuration, loads EFI drivers, discovers LVM volumes and rescans. `BootV2MountVolumes` then considers only unclaimed eligible logical partitions and publishes read-only Simple File System protocols; a successful mount triggers another scan. It rejects overlapping provider claims. Both paths use the existing OS scanner. A hosted Linux `.so`, freestanding ELF payload and PE/COFF EFI driver are distinct binary types; only qualified firmware-compatible ELF modules are admitted by the Common V2 loader.
 
 A loader is discoverable only if BOOT can reach its volume, identify a candidate and accept the candidate as a loader. A recognized filesystem signature is not a guarantee that its contents can be read. Similarly, discovery of a kernel file does not by itself prove its command line, initrd, EFI-stub compatibility or successful operating-system start.
 
@@ -74,7 +74,7 @@ The default file also contains disabled example menu stanzas. Their presence doe
 
 The published native `.run` is a single, complete installation script. It elevates when necessary, verifies a source revision pinned by the release, builds BOOT and the six drivers, and invokes its own existing install flow. It has no permitted alternate ESP destination and no build-only execution mode.
 
-The destination is strictly `/EFI/InfiltratorOS/BOOT`, with executable `BOOTX64.EFI`. Both the native `.run` and generic `.deb` replace the complete contents of BOOT's reserved directory, including previous configuration. No prior file-ownership check or checksum marker is required. The fixed destination and symbolic-link protections remain; Windows, GRUB and EFI fallback paths are left untouched.
+The destination is strictly `/EFI/InfiltratorOS/BOOT`, with executable `BOOTX64.EFI`. Both the native `.run` and generic `.deb` replace the complete contents of BOOT's reserved directory, including previous configuration and all old filesystem modules. Neither installer deploys independent `.so` modules or extracts carriers; the owning filesystem project handles that separately. No prior file-ownership check or checksum marker is required. The fixed destination and symbolic-link protections remain; Windows, GRUB and EFI fallback paths are left untouched.
 
 The installer calls its firmware-entry management routines to establish BOOT as the preferred firmware choice. The tests exercise detection of duplicate/stale entries, preservation of non-BOOT entries and repeated installation ordering; those are distinct from the BOOT runtime menu's choices. Failure to identify firmware state correctly must not be papered over with a second BOOT entry.
 
@@ -84,7 +84,7 @@ The generic AMD64 `.deb` installs its precompiled EFI binary, six drivers and re
 
 `Makefile` calls the GNU-EFI build for `libeg/`, `mok/`, `gzip/`, `EfiLib/`, `boot/` and `filesystems/`. `packaging/build-release.sh` pins the exact source commit in the downloadable `.run` and creates an installing generic `.deb` plus checksums. `packaging/test-release.sh` verifies artifact metadata, expected driver contents and native-install structure.
 
-`.github/workflows/boot.yml` owns current AMD64 verification and automated stable release publication; this release classification is separate from physical-hardware qualification. The source tree also includes older or alternative make targets; only the explicit native release path is authoritative for the shipped `.run`.
+Automatic `.github/workflows/boot.yml` builds, packages and publishes BOOT. `.github/workflows/boot-regression.yml` is a separate manual regression workflow; `common-v2-development.yml` provides separate development and ecosystem qualification. Publication is not gated by these regression suites and is not evidence that they ran on the published revision. The source tree also includes older or alternative make targets; only the explicit native release path is authoritative for the shipped `.run`.
 
 ## Font-file provenance, verification and firmware rasterisation
 
@@ -247,7 +247,7 @@ The parser is deliberately **not an all-or-nothing enumeration**. Malformed or m
 
 `ConnectFilesystemDriver` enumerates Disk I/O handles, ignores non-logical partitions and volumes already exposing Simple File System, then inspects driver-open records. A successful disconnect permits a new `ConnectController` attempt. The routine returns `VOID` and does not propagate the outcome of these firmware calls. Controller reconnection can change the set of accessible volumes, so discovery must be repeated. [Implementation](../boot/driver_support.c)
 
-`LoadDrivers` returns a Boolean derived from matching driver filenames, **not** a count of successfully launched or bound drivers. A positive result authorises a rescan but is not proof of filesystem readability. The installed EFI driver protocol, the filesystem's mount operation and an actual file read are independent evidence stages. This is the current firmware-driver design; it is not the proposed Common V2 `.so` interface.
+`LoadDrivers` returns a Boolean derived from matching driver filenames, **not** a count of successfully launched or bound drivers. A positive result authorises a rescan but is not proof of filesystem readability. The installed EFI driver protocol, the filesystem's mount operation and an actual file read are independent evidence stages. This is the current firmware-driver design; it is distinct from the additional implemented Common V2 `.so` interface.
 
 ### Filesystem-driver resource ownership
 
@@ -274,7 +274,7 @@ These are defects or behaviour limits documented from source inspection, **not c
 
 ## Unverified architectural objectives
 
-The desired Common V2-only filesystem module design, universal operating-system compatibility, production-grade security qualification and complete custom InfiltratorOS appearance require explicit future evidence. This document records the implemented BOOT revision and does not silently declare those objectives done. See [Hardware](HARDWARE.md) and [Validation](VALIDATION.md) for observed limits.
+Further qualification of the additive Common V2 module path, universal operating-system compatibility, production-grade security qualification and complete custom InfiltratorOS appearance require explicit evidence. Removing the EFI drivers is not the current design. See [Hardware](HARDWARE.md), [Validation](VALIDATION.md) and [Common V2 development](COMMON_V2_DEVELOPMENT.md).
 
 
 ## State, resource ownership and failure contracts
@@ -302,7 +302,7 @@ Btrfs cleanup frees every recovery-cache buffer through its own array slot rathe
 
 The FSW core expresses a file as a stream over logical extents. A physical extent translates through block caching, a buffered extent provides decoder- or backend-owned bytes, and a sparse extent supplies zero bytes. The backend's extent units and the host's physical block units must remain distinct. Open streams retain independent positions even where they share a volume cache. See `filesystems/design.dox` for a worked block-boundary example.
 
-This is a reader design, **not Common V2 conformance**. The shipped driver-binding layer publishes UEFI Simple File System protocols. It does not authenticate, dynamically link or execute Common V2 `.so` modules.
+This is a reader design, **not Common V2 conformance**. The shipped driver-binding layer publishes UEFI Simple File System protocols. The legacy driver-binding layer does not authenticate or execute Common V2 `.so` modules; that responsibility belongs to the separate Common V2 runtime.
 
 ### Corrected runtime defects and still-open boundaries
 

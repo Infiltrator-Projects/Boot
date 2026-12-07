@@ -1,7 +1,7 @@
-# Additive Common V2 support — development status
+# Additive Common V2 filesystem support
 
-BOOT retains its original rEFInd-derived EFI driver loader and filesystem
-drivers. The additional AMD64 path is compiled by setting
+BOOT retains its original rEFInd-derived EFI driver loader and all six filesystem
+drivers. Common V2 `.so` support extends this path; it does not replace the existing EFI files. The additional AMD64 path is compiled by setting
 `COMMON_V2_INCLUDE` to the pinned Libraries include directory. The generic package and native installer now compile this path against the pinned
 headers. A legacy build without the include directory remains available for regression
 testing; it must not be represented as a Common V2 release.
@@ -135,14 +135,6 @@ Each result is specific to the pinned source revision and admitted
 read-only filesystem profile. Original EFI drivers remain available
 and retain precedence.
 
-Pushes marked `[v2-dev]` do not publish an installable release. Production
-publication runs automatically on ordinary pushes to main (or explicit workflow
-dispatch) only after the exact commit passes the full automated Common V2
-qualification and all release packaging and regression checks. No separate
-manual approval variable is required. Further work includes remaining independent providers, complete
-real-media and boot coverage, the InfiltratorFS 0.20 production adapter,
-firmware-exclusive write ownership and durability (the path remains read-only),
-and release qualification. Swap has no file namespace and is not an OS
-boot reader. Documentation-only repositories cannot be counted as working
-filesystem implementations. No old InfiltratorFS format or experimental
-format-20 prototype is a substitute for a production 0.20 implementation.
+Automatic `.github/workflows/boot.yml` builds, packages and publishes BOOT. `.github/workflows/boot-regression.yml` is a separate manual regression workflow; `common-v2-development.yml` provides separate development and ecosystem qualification. Publication is not gated by these regression suites and is not evidence that they ran on the published revision. The latest published v0.1.698 at `c873f170` completed [build/package/publication run 45988242754](https://github.com/Infiltrator-Projects/Boot/actions/runs/45988242754); it did not execute the complete regression suite. [Development run 45981675307](https://github.com/Infiltrator-Projects/Boot/actions/runs/45981675307) succeeded at `70ac98f3` and remains revision-specific evidence.
+
+Further work includes remaining independent providers, complete real-media and boot coverage, the InfiltratorFS 0.20 production adapter, firmware-exclusive write ownership and durability (the path remains read-only), and physical/release qualification. Swap has no file namespace and is not an OS boot reader. Documentation-only repositories cannot be counted as working filesystem implementations. No old InfiltratorFS format or experimental format-20 prototype is a substitute for a production 0.20 implementation.
