@@ -17,8 +17,8 @@
 #if defined(EFI32) || defined(EFIX64)
 #include "../include/syslinux_mbr.h"
 #endif
-#include "../EfiLib/BdsHelper.h"
-#include "../EfiLib/legacy.h"
+#include "../efi/BdsHelper.h"
+#include "../efi/legacy.h"
 #include "../include/Handle.h"
 
 extern BOOT_MENU_ENTRY MenuEntryReturn;

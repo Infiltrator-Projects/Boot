@@ -11,7 +11,7 @@ set -euo pipefail
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 mkdir -p "$work/bin" "$work/mock" "$work/esp"
-awk '/^RootDir=/ {inside=1} /^GetParams "\$@"$/ {exit} inside {print}' boot-native-installer.run > "$work/functions.sh"
+awk '/^RootDir=/ {inside=1} /^GetParams "\$@"$/ {exit} inside {print}' packaging/boot-native-installer.run > "$work/functions.sh"
 source "$work/functions.sh"
 InstallDir="$work/esp"
 TargetDir=/EFI/InfiltratorOS/BOOT

@@ -8,8 +8,8 @@
  */
 
 #include "global.h"
-#include "../boot/boot_ui.h"
-#include "../boot/boot_services.h"
+#include "../core/boot_ui.h"
+#include "../core/boot_services.h"
 
 #define _NJ_INCLUDE_HEADER_ONLY
 #include "nanojpeg.c"

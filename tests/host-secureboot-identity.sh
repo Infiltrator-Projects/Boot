@@ -6,7 +6,7 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 
 awk '/^RootDir=/ {inside=1} /^GetParams "\$@"$/ {exit} inside {print}' \
-    boot-native-installer.run > "$work/installer-functions.sh"
+    packaging/boot-native-installer.run > "$work/installer-functions.sh"
 bash -n "$work/installer-functions.sh"
 source "$work/installer-functions.sh"
 

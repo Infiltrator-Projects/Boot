@@ -4,8 +4,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'boot/scan.c'
-      - 'boot/linux.c'
+      - 'src/core/scan.c'
+      - 'src/core/linux.c'
       - 'tests/host-icon-detection.sh'
       - 'tests/icon-detection-regressions.c'
       - '.github/workflows/icon-detection.yml'
@@ -28,7 +28,7 @@ jobs:
         run: |
           set -euo pipefail
           for image in os_linuxmint os_linux os_win8 os_win os_boot os_ubuntu os_uefi os_network os_unknown; do
-            test -s "icons/${image}.png"
+            test -s "resources/icons/${image}.png"
           done
       - name: Compile and test real BOOT classifier functions
         shell: bash
@@ -41,6 +41,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          printf 'sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md\nboot,1,Infiltrator-Projects,boot,0.0.1,https://github.com/Infiltrator-Projects/Boot\n' > boot-sbat-release.csv
-          make BOOT_SBAT_CSV=boot-sbat-release.csv CFLAGS="-O2 -fno-strict-aliasing -fno-tree-loop-distribute-patterns -fno-stack-protector -fshort-wchar -Wall" gnuefi
-          file boot/boot_x64.efi | grep -F 'PE32+'
+          printf 'sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md\nboot,1,Infiltrator-Projects,boot,0.0.1,https://github.com/Infiltrator-Projects/Boot\n' > packaging/boot-sbat-release.csv
+          make BOOT_SBAT_CSV=packaging/boot-sbat-release.csv CFLAGS="-O2 -fno-strict-aliasing -fno-tree-loop-distribute-patterns -fno-stack-protector -fshort-wchar -Wall" gnuefi
+          file src/core/boot_x64.efi | grep -F 'PE32+'

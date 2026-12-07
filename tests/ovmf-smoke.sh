@@ -9,7 +9,7 @@
 
 set -euo pipefail
 export LC_ALL=C
-test -s boot/boot_x64.efi
+test -s src/core/boot_x64.efi
 for tool in qemu-system-x86_64 mkfs.fat mcopy mmd sgdisk dd timeout gzip; do
   command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
 done
@@ -24,8 +24,8 @@ truncate -s 64M "$esp"
 mkfs.fat -F32 "$esp"
 mmd -i "$esp" ::/EFI ::/EFI/BOOT ::/EFI/BOOT/drivers_x64
 
-mcopy -i "$esp" boot/boot_x64.efi ::/EFI/BOOT/BOOTX64.EFI
-driver=drivers_x64/btrfs_x64.efi
+mcopy -i "$esp" src/core/boot_x64.efi ::/EFI/BOOT/BOOTX64.EFI
+driver=src/drivers_x64/btrfs_x64.efi
 driver_size=$(stat -c %s "$driver")
 gzip -nc "$driver" > "$work/driver.gz"
 mcopy -i "$esp" "$work/driver.gz" ::/EFI/BOOT/drivers_x64/btrfs_x64.efi

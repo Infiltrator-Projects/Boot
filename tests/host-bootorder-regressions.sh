@@ -87,8 +87,8 @@ static void reset(const UINT16 *items,size_t n) {
     missing=65535;
 }
 HEAD
-awk '/^static EFI_STATUS SetBootDefault\(/ {on=1} on{print} on && /^}/ {exit}' boot/install.c
-awk '/^static EFI_STATUS DeleteInvalidBootEntries\(/ {on=1} on{print} on && /^}/ {exit}' boot/install.c
+awk '/^static EFI_STATUS SetBootDefault\(/ {on=1} on{print} on && /^}/ {exit}' src/core/install.c
+awk '/^static EFI_STATUS DeleteInvalidBootEntries\(/ {on=1} on{print} on && /^}/ {exit}' src/core/install.c
 cat <<'MAIN'
 int main(void) {
     const UINT16 a[]={7,2,4}, b[]={7,2,7,4}, c[]={2,7,4,7};

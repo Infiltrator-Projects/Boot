@@ -167,10 +167,10 @@ static EFI_DEVICE_PATH *DevicePathFromHandle(EFI_HANDLE handle) {(void)handle;re
 static CHAR16 *DevicePathToStr(EFI_DEVICE_PATH *path) {(void)path;return NULL;}
 static void MyFreePool(void *p) { free(p); }
 HEAD
-awk '/^static CHAR16 \*BootReaderStem\(UINT32 FsType\)/ {on=1} on {print} on && /^}/ {exit}' boot/driver_support.c
-awk '/^static BOOLEAN BootReaderNameMatches\(CHAR16 \*Name, CHAR16 \*Stem\)/ {on=1} on {print} on && /^}/ {exit}' boot/driver_support.c
-awk '/^static EFI_STATUS BootBindFilesystem\(EFI_HANDLE VolumeHandle, UINT32 FsType\)/ {on=1} on {print} on && /^}/ {exit}' boot/driver_support.c
-awk '/^EFI_STATUS ConnectAllDriversToAllControllers\(VOID\)/ {on=1} on {print} on && /^}/ {exit}' boot/driver_support.c
+awk '/^static CHAR16 \*BootReaderStem\(UINT32 FsType\)/ {on=1} on {print} on && /^}/ {exit}' src/core/driver_support.c
+awk '/^static BOOLEAN BootReaderNameMatches\(CHAR16 \*Name, CHAR16 \*Stem\)/ {on=1} on {print} on && /^}/ {exit}' src/core/driver_support.c
+awk '/^static EFI_STATUS BootBindFilesystem\(EFI_HANDLE VolumeHandle, UINT32 FsType\)/ {on=1} on {print} on && /^}/ {exit}' src/core/driver_support.c
+awk '/^EFI_STATUS ConnectAllDriversToAllControllers\(VOID\)/ {on=1} on {print} on && /^}/ {exit}' src/core/driver_support.c
 cat <<'TEST'
 int main(void) {
  /* Handle 2 is ext4 and eligible; handle 4 is unsupported XFS and

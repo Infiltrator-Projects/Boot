@@ -42,7 +42,7 @@ static void release(EG_IMAGE *im) {
     if (im) {free(im->PixelData);free(im);}
 }
 HEAD
-awk '/^EG_IMAGE \* egScaleImage\(/ { on=1 } on {print} on && /^}/ {exit}' libeg/image.c
+awk '/^EG_IMAGE \* egScaleImage\(/ { on=1 } on {print} on && /^}/ {exit}' src/graphics/image.c
 cat <<'MAIN'
 #define CHECK(test) do { if (!(test)) { \
     fprintf(stderr,"image scaler regression at line %d: %s\n",__LINE__,#test); \

@@ -9,7 +9,7 @@
 
 set -euo pipefail
 export LC_ALL=C
-test -s boot/boot_x64.efi
+test -s src/core/boot_x64.efi
 for tool in qemu-system-x86_64 mkfs.fat mcopy mmd sgdisk dd timeout gzip; do
   command -v "$tool" >/dev/null || { echo "Missing $tool" >&2; exit 1; }
 done
@@ -23,16 +23,16 @@ disk="$work/disk.img"
 truncate -s 64M "$esp"
 mkfs.fat -F32 "$esp"
 mmd -i "$esp" ::/EFI ::/EFI/BOOT ::/EFI/BOOT/drivers_x64 ::/EFI/BOOT/fonts
-mcopy -i "$esp" fonts/*.ttf ::/EFI/BOOT/fonts/
-mcopy -i "$esp" fonts/SHA256SUMS ::/EFI/BOOT/fonts/
+mcopy -i "$esp" resources/fonts/*.ttf ::/EFI/BOOT/fonts/
+mcopy -i "$esp" resources/fonts/SHA256SUMS ::/EFI/BOOT/fonts/
 for asset in boot-luxury.png boot-logo.png; do
-  test -s "themes/$asset" || exit 1
+  test -s "resources/themes/$asset" || exit 1
 done
 mmd -i "$esp" ::/EFI/BOOT/themes
-mcopy -i "$esp" themes/boot-luxury.png themes/boot-logo.png ::/EFI/BOOT/themes/
+mcopy -i "$esp" resources/themes/boot-luxury.png resources/themes/boot-logo.png ::/EFI/BOOT/themes/
 
-mcopy -i "$esp" boot/boot_x64.efi ::/EFI/BOOT/BOOTX64.EFI
-driver=drivers_x64/btrfs_x64.efi
+mcopy -i "$esp" src/core/boot_x64.efi ::/EFI/BOOT/BOOTX64.EFI
+driver=src/drivers_x64/btrfs_x64.efi
 driver_size=$(stat -c %s "$driver")
 gzip -nc "$driver" > "$work/driver.gz"
 mcopy -i "$esp" "$work/driver.gz" ::/EFI/BOOT/drivers_x64/btrfs_x64.efi

@@ -33,10 +33,10 @@ extract() {
 
 # Definition order matters under strict C11 compilation; the functions are
 # verbatim from production files, rather than rewritten approximations.
-extract 'static VOID ParseReleaseFile(' boot/linux.c
-extract 'VOID GuessLinuxDistribution(' boot/linux.c
-extract 'static VOID AppendFirmwareOSIconHints(' boot/scan.c
-extract 'VOID SetLoaderDefaults(' boot/scan.c
+extract 'static VOID ParseReleaseFile(' src/core/linux.c
+extract 'VOID GuessLinuxDistribution(' src/core/linux.c
+extract 'static VOID AppendFirmwareOSIconHints(' src/core/scan.c
+extract 'VOID SetLoaderDefaults(' src/core/scan.c
 
 cc -std=c11 -O2 -Wall -Wextra -Werror \
     -I "$work" tests/icon-detection-regressions.c \

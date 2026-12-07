@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Produce a standard raw SHA-256 EFI_SIGNATURE_LIST for disposable
  * qualification or offline platform-owner authorization. No NVRAM writes. */
-#include "../boot/common_v2_core.h"
+#include "../src/core/common_v2_core.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>

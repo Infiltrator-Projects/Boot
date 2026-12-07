@@ -11,7 +11,7 @@
 #include <string.h>
 #include <stddef.h>
 #define STB_TRUETYPE_IMPLEMENTATION
-#include "../libeg/stb_truetype.h"
+#include "../src/graphics/stb_truetype.h"
 
 /*
  * Retain one bounded TrueType source buffer throughout stb_truetype

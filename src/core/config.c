@@ -14,7 +14,7 @@
 #include "boot_ui.h"
 #include "boot_loaders.h"
 #include "../include/boot_call_wrapper.h"
-#include "../mok/mok.h"
+#include "../security/mok.h"
 
 #define LINUX_OPTIONS_FILENAMES  L"boot_linux.conf,boot-linux.conf"
 #define MAXCONFIGFILESIZE        (128*1024)

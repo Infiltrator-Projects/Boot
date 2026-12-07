@@ -23,8 +23,8 @@
 #endif
 #include "../include/boot_call_wrapper.h"
 #include "../include/version.h"
-#include "../libeg/efiConsoleControl.h"
-#include "../libeg/efiUgaDraw.h"
+#include "../graphics/efiConsoleControl.h"
+#include "../graphics/efiUgaDraw.h"
 
 #ifndef __MAKEWITH_GNUEFI
 #define LibLocateProtocol EfiLibLocateProtocol

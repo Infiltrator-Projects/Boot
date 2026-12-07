@@ -15,9 +15,9 @@
 #else
 #include "../include/tiano_includes.h"
 #endif
-#include "../EfiLib/GenericBdsLib.h"
+#include "../efi/GenericBdsLib.h"
 
-#include "../libeg/libeg.h"
+#include "../graphics/libeg.h"
 /*
  * RunMainMenu returns a pointer to a base menu entry. efi_main uses its tag to
  * select the enclosing structure and the dispatch method. In particular,

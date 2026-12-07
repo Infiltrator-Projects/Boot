@@ -23,7 +23,7 @@ UEFI firmware boot selection is independent of BOOT's graphical list. Choosing a
 | HFS family | `hfs_x64.efi` built and installed | Current HFS reader supports HFS+/HFSX cases; plain HFS may be recognised but rejected as unsupported |
 | Btrfs | `btrfs_x64.efi` built and installed | Not every on-disk feature and topology is qualified |
 
-`filesystems/` also contains additional source targets, including NTFS-related code, but that is **not part of the six mandatory drivers** of the published native installer. A source file or alternate make target is not equivalent to enabled, installed and validated boot support.
+`src/filesystems/` also contains additional source targets, including NTFS-related code, but that is **not part of the six mandatory drivers** of the published native installer. A source file or alternate make target is not equivalent to enabled, installed and validated boot support.
 
 BOOT also relies on firmware-accessible EFI System Partitions to find the BOOT executable and other EFI applications. The ability to read a volume depends on the firmware and compatible loaded drivers. A filesystem type printed by probing may represent valid detection even when that specific variant is not readable; plain HFS is a known example.
 

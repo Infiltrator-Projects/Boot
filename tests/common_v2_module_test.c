@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #define _GNU_SOURCE
-#include "../boot/common_v2.h"
+#include "../src/core/common_v2.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>

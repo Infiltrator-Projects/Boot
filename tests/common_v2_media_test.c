@@ -4,8 +4,8 @@
  * This Linux harness supplies memory protection and disposable-file I/O;
  * it is not a substitute for the separate OVMF qualification. */
 #define _GNU_SOURCE
-#include "../boot/common_v2.h"
-#include "../boot/common_v2_core.h"
+#include "../src/core/common_v2.h"
+#include "../src/core/common_v2_core.h"
 #include <assert.h>
 #include <fcntl.h>
 #include <stdio.h>

@@ -13,7 +13,7 @@ for bad in {0..9}; do
 done
 for name in elf memory module; do
     cc -std=c11 -Wall -Wextra -Werror -I"$common" -ffreestanding -fno-builtin -fno-stack-protector \
-        -fno-tree-loop-distribute-patterns -mno-red-zone -c "boot/common_v2_$name.c" -o "$tmp/$name.o"
+        -fno-tree-loop-distribute-patterns -mno-red-zone -c "src/core/common_v2_$name.c" -o "$tmp/$name.o"
 done
 test -z "$(nm -u "$tmp/module.o" | grep -v 'boot_v2_elf_contains' || true)"
 cc -std=c11 -Wall -Wextra -Werror -I"$common" tests/common_v2_module_test.c "$tmp/"{elf,memory,module}.o -o "$tmp/test"

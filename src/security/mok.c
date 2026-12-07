@@ -10,8 +10,8 @@
 #include "global.h"
 #include "mok.h"
 #include "../include/boot_call_wrapper.h"
-#include "../boot/boot_services.h"
-#include "../boot/boot_ui.h"
+#include "../core/boot_services.h"
+#include "../core/boot_ui.h"
 
 /**
  * Read SecureBoot and SetupMode in the EFI global variable namespace. SecureBoot
@@ -136,7 +136,7 @@ EFI_GUID SECURITY2_PROTOCOL_GUID = { 0x94ab2f58, 0x1438, 0x4ef1, {0x91, 0x52, 0x
 
 #include <global.h>
 
-#include "../boot/boot_services.h"
+#include "../core/boot_services.h"
 #include "simple_file.h"
 #include "../include/boot_call_wrapper.h"
 #include "mok.h"

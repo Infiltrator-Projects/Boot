@@ -10,7 +10,7 @@ name: BOOT optional regression tests
 on:
   workflow_dispatch:
   push:
-    branches: [consolidate-common-v2, consolidate-boot-core, consolidate-filesystem-support]
+    branches: [reorganise-layout]
 
 permissions:
   contents: read
@@ -39,23 +39,23 @@ jobs:
         shell: bash
         run: |
 
-          test -s themes/boot-logo.png
-          test -s themes/boot-luxury.png
-          test -s themes/boot-mark.png
-          test -s themes/boot-underline.png
-          ! grep -Eqi 'drawTwinSlash|svg' boot/theme.c
-          test -s filesystems/fsw_ext4.c
-          test -s filesystems/Make.gnuefi
-          grep -Eq 'DriverFilesFound[[:space:]]*=[[:space:]]*LoadDrivers\(\);' boot/main.c
-          grep -Fq 'LvmMapped = LvmDiscoverVolumes();' boot/main.c
-          grep -Fq 'if (DriverFilesFound || LvmMapped)' boot/main.c
-          grep -Fq 'lvm2.o' boot/Makefile
-          ! grep -Fq 'ConnectFilesystemDriver(ChildImageHandle);' boot/launch_efi.c
-          grep -Fq 'DetectedFsType = Volumes[VolumeIndex]->FSType;' boot/driver_support.c
-          grep -Fq 'BootBindFilesystem(Handles[Index], DetectedFsType)' boot/driver_support.c
-          grep -Fq 'BootProbeFilesystemType(Handles[Index])' boot/driver_support.c
-          grep -Fq 'ScanVolume(Volume, ProbeFilesystem);' boot/lib.c
-          grep -Fq 'set -- --alldrivers' boot-native-installer.run
+          test -s resources/themes/boot-logo.png
+          test -s resources/themes/boot-luxury.png
+          test -s resources/themes/boot-mark.png
+          test -s resources/themes/boot-underline.png
+          ! grep -Eqi 'drawTwinSlash|svg' src/core/theme.c
+          test -s src/filesystems/fsw_ext4.c
+          test -s src/filesystems/Make.gnuefi
+          grep -Eq 'DriverFilesFound[[:space:]]*=[[:space:]]*LoadDrivers\(\);' src/core/main.c
+          grep -Fq 'LvmMapped = LvmDiscoverVolumes();' src/core/main.c
+          grep -Fq 'if (DriverFilesFound || LvmMapped)' src/core/main.c
+          grep -Fq 'lvm2.o' src/core/Makefile
+          ! grep -Fq 'ConnectFilesystemDriver(ChildImageHandle);' src/core/launch_efi.c
+          grep -Fq 'DetectedFsType = Volumes[VolumeIndex]->FSType;' src/core/driver_support.c
+          grep -Fq 'BootBindFilesystem(Handles[Index], DetectedFsType)' src/core/driver_support.c
+          grep -Fq 'BootProbeFilesystemType(Handles[Index])' src/core/driver_support.c
+          grep -Fq 'ScanVolume(Volume, ProbeFilesystem);' src/core/lib.c
+          grep -Fq 'set -- --alldrivers' packaging/boot-native-installer.run
           if [[ -d gptsync || -e BootPkg.dsc ]]; then
             echo "Obsolete build system remains" >&2
             exit 1
@@ -93,26 +93,26 @@ jobs:
           bash tests/host-common-v2-trust.sh
           bash tests/host-common-v2-module.sh
           bash tests/host-common-v2-namespace.sh
-          bash -n boot-native-installer.run packaging/install-generic.sh packaging/build-release.sh
+          bash -n packaging/boot-native-installer.run packaging/install-generic.sh packaging/build-release.sh
 
       - name: Compile BOOT with GNU-EFI
         shell: bash
         run: |
           set -euo pipefail
           version="0.1.${GITHUB_RUN_NUMBER}"
-          printf 'sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md\nboot,1,Infiltrator-Projects,boot,%s,https://github.com/Infiltrator-Projects/Boot\n' "$version" > boot-sbat-release.csv
-          make COMMON_V2_INCLUDE="$COMMON_V2_INCLUDE" BOOT_SBAT_CSV=boot-sbat-release.csv CFLAGS="-O2 -fno-strict-aliasing -fno-tree-loop-distribute-patterns -fno-stack-protector -fshort-wchar -Wall -DBOOT_RELEASE_VERSION='L\"$version\"'" gnuefi
+          printf 'sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md\nboot,1,Infiltrator-Projects,boot,%s,https://github.com/Infiltrator-Projects/Boot\n' "$version" > packaging/boot-sbat-release.csv
+          make COMMON_V2_INCLUDE="$COMMON_V2_INCLUDE" BOOT_SBAT_CSV=packaging/boot-sbat-release.csv CFLAGS="-O2 -fno-strict-aliasing -fno-tree-loop-distribute-patterns -fno-stack-protector -fshort-wchar -Wall -DBOOT_RELEASE_VERSION='L\"$version\"'" gnuefi
 
       - name: Check BOOT EFI binary
         run: |
-          test -s boot/boot_x64.efi
-          nm boot/boot_x64.so | grep -F 'BootV2MountVolumes'
+          test -s src/core/boot_x64.efi
+          nm src/core/boot_x64.so | grep -F 'BootV2MountVolumes'
           for filesystem in ext2 ext4 reiserfs iso9660 hfs btrfs; do
-            test -s "drivers_x64/${filesystem}_x64.efi"
-            file "drivers_x64/${filesystem}_x64.efi" | grep -F "PE32+"
+            test -s "src/drivers_x64/${filesystem}_x64.efi"
+            file "src/drivers_x64/${filesystem}_x64.efi" | grep -F "PE32+"
           done
-          file boot/boot_x64.efi
-          file boot/boot_x64.efi | grep -F 'PE32+'
+          file src/core/boot_x64.efi
+          file src/core/boot_x64.efi | grep -F 'PE32+'
 
       - name: Verify actual CPU-native build profile without touching firmware
         shell: bash
@@ -124,13 +124,13 @@ jobs:
           (
             cd "$native_dir"
             version="0.1.${GITHUB_RUN_NUMBER}"
-            printf 'sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md\nboot,1,Infiltrator-Projects,boot,%s,https://github.com/Infiltrator-Projects/Boot\n' "$version" > boot-sbat-release.csv
-            make COMMON_V2_INCLUDE="$COMMON_V2_INCLUDE" BOOT_SBAT_CSV=boot-sbat-release.csv CFLAGS="-O2 -march=native -mtune=native -mgeneral-regs-only -fno-stack-protector -fshort-wchar -fno-strict-aliasing -fno-tree-loop-distribute-patterns -Wall -DBOOT_RELEASE_VERSION='L\"$version\"'" gnuefi
-            test -s boot/boot_x64.efi
+            printf 'sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md\nboot,1,Infiltrator-Projects,boot,%s,https://github.com/Infiltrator-Projects/Boot\n' "$version" > packaging/boot-sbat-release.csv
+            make COMMON_V2_INCLUDE="$COMMON_V2_INCLUDE" BOOT_SBAT_CSV=packaging/boot-sbat-release.csv CFLAGS="-O2 -march=native -mtune=native -mgeneral-regs-only -fno-stack-protector -fshort-wchar -fno-strict-aliasing -fno-tree-loop-distribute-patterns -Wall -DBOOT_RELEASE_VERSION='L\"$version\"'" gnuefi
+            test -s src/core/boot_x64.efi
             for filesystem in ext2 ext4 reiserfs iso9660 hfs btrfs; do
-              test -s "drivers_x64/${filesystem}_x64.efi"
+              test -s "src/drivers_x64/${filesystem}_x64.efi"
             done
-            file boot/boot_x64.efi | grep -F 'PE32+'
+            file src/core/boot_x64.efi | grep -F 'PE32+'
           )
 
       - name: Build and test both installing .run and .deb releases

@@ -1,18 +1,22 @@
 # BOOT
 
+## Repository layout
+
+The root contains only `.github/`, `src/`, `resources/`, `packaging/`, `docs/`, `tests/`, `Makefile` and `README.md`. Source units are grouped by purpose under `src/`: `core`, `efi`, `filesystems`, `graphics`, `compression`, `security` and `include`. Assets are grouped under `resources/`; the native installer, Debian packaging, default configuration, SBAT definitions and maintenance utilities live in `packaging/`. The on-ESP layout and release artifact names are unchanged.
+
 BOOT is the UEFI boot manager supplied by **InfiltratorOS**. It is intended to discover and start every supported operating system installed on a computer, not to make InfiltratorOS exclusive and not to remove other operating systems or their firmware boot entries.
 
 BOOT presents detected operating-system and loader choices from the firmware environment. The supported choices depend on the firmware, readable volumes, EFI loaders and kernel boot methods actually present. Discovery of many installations is a requirement; it must not be replaced by a hard-coded Windows/Linux/InfiltratorOS menu.
 
 ## Current implementation
 
-The present source is a BOOT-branded UEFI application descended from an established boot-manager implementation built with GNU-EFI. The first-row operating-system menu, loader scanning, EFI launch path, Linux direct-kernel support, filesystem-driver loading and graphical presentation are implemented in `boot/` and associated libraries.
+The present source is a BOOT-branded UEFI application descended from an established boot-manager implementation built with GNU-EFI. The first-row operating-system menu, loader scanning, EFI launch path, Linux direct-kernel support, filesystem-driver loading and graphical presentation are implemented in `src/core/` and associated libraries.
 
-The standard AMD64 release build produces `boot/boot_x64.efi` and six PE/COFF EFI filesystem drivers: EXT2, EXT4, ReiserFS, ISO 9660, HFS-family and Btrfs. Drivers are built from `filesystems/` and installed under BOOT's dedicated `drivers_x64/` directory. BOOT retains all six existing EFI filesystem drivers. Common V2 freestanding AMD64 ELF `.so` modules are an additional, independently managed filesystem path, not a replacement for the EFI drivers. Existing readable EFI volumes retain precedence. BOOT itself discovers, authenticates, maps and mounts eligible modules at runtime; the filesystem projects own module implementation and deployment.
+The standard AMD64 release build produces `src/core/boot_x64.efi` and six PE/COFF EFI filesystem drivers: EXT2, EXT4, ReiserFS, ISO 9660, HFS-family and Btrfs. Drivers are built from `src/filesystems/` and installed under BOOT's dedicated `drivers_x64/` directory. BOOT retains all six existing EFI filesystem drivers. Common V2 freestanding AMD64 ELF `.so` modules are an additional, independently managed filesystem path, not a replacement for the EFI drivers. Existing readable EFI volumes retain precedence. BOOT itself discovers, authenticates, maps and mounts eligible modules at runtime; the filesystem projects own module implementation and deployment.
 
 Both published installer paths compile the additional Common V2 loader against a pinned [Libraries](https://github.com/Infiltrator-Projects/Libraries) ABI header. The loader accepts qualified freestanding ELF payloads placed in `/EFI/InfiltratorOS/BOOT/drivers_x64/` by independent filesystem installers. A hosted Linux `.so` is not directly executable; a compatible firmware payload and explicit platform trust enrollment are required. BOOT supplies read-only UEFI Simple File System access through the same OS discovery and launch path. See [Common V2 development and evidence](docs/COMMON_V2_DEVELOPMENT.md) for qualification limits.
 
-The default configuration in `boot.conf-sample` hides GRUB's `grubx64.efi` and the standard EFI fallback loader from BOOT's graphical list, while leaving those files and their independent firmware boot paths in place. It prefers a directly discovered `vmlinuz` kernel when available. These display rules do not limit scanning to a particular number of installed operating systems.
+The default configuration in `packaging/boot.conf-sample` hides GRUB's `grubx64.efi` and the standard EFI fallback loader from BOOT's graphical list, while leaving those files and their independent firmware boot paths in place. It prefers a directly discovered `vmlinuz` kernel when available. These display rules do not limit scanning to a particular number of installed operating systems.
 
 **Design approach: ELEGANCE.** BOOT aims for the artistic sophistication, balanced composition and meticulous finish of luxury design, not mere minimalism. Its source comments and documentation must be equally well presented without losing technical depth. The governing definition is [Engineering Philosophy](docs/PHILOSOPHY.md#elegance--the-design-approach).
 
@@ -22,12 +26,12 @@ BOOT ships the official InfiltratorOS artwork only. Its PNG/JPEG theme files are
 
 | Location | Responsibility |
 | --- | --- |
-| `boot/` | EFI entry point, discovery, configuration, menus, device/driver integration and EFI loader launch; grouped core interfaces in `boot_services.h`, `boot_ui.h` and `boot_loaders.h` |
-| `filesystems/` | Retained independent EFI filesystem drivers, with format-private declarations and layouts consolidated into their owning readers |
-| `boot/common_v2_*` | Additive freestanding ELF loader, ABI, trust, storage, namespace and UEFI volume adapters |
-| `EfiLib/`, `libeg/`, `gzip/`, `mok/` | Firmware support, graphics, decompression and security-related integration |
-| `include/`, `icons/`, `fonts/`, `banners/`, `keys/` | Shared headers and bundled resources |
-| `boot-native-installer.run` | Sole native source-build-and-install program for the published AMD64 `.run` |
+| `src/core/` | EFI entry point, discovery, configuration, menus, device/driver integration and EFI loader launch; grouped core interfaces in `boot_services.h`, `boot_ui.h` and `boot_loaders.h` |
+| `src/filesystems/` | Retained independent EFI filesystem drivers, with format-private declarations and layouts consolidated into their owning readers |
+| `src/core/common_v2_*` | Additive freestanding ELF loader, ABI, trust, storage, namespace and UEFI volume adapters |
+| `src/efi/`, `src/graphics/`, `src/compression/`, `src/security/` | Firmware support, graphics, decompression and security-related integration |
+| `src/include/`, `icons/`, `fonts/`, `banners/`, `keys/` | Shared headers and bundled resources |
+| `packaging/boot-native-installer.run` | Sole native source-build-and-install program for the published AMD64 `.run` |
 | `packaging/` | Generic `.deb` installer and source-pinned native `.run` creation/verification |
 | `tests/` | Disposable installation, NVRAM and OVMF checks |
 | `.github/workflows/boot.yml` | Automatic build, packaging and publication |

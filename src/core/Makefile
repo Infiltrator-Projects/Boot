@@ -26,9 +26,9 @@ ifeq ($(ARCH),aarch64)
 endif
 
 LOCAL_GNUEFI_CFLAGS  = -I$(SRCDIR) -I$(SRCDIR)/../include \
-                       -I$(SRCDIR)/../libeg -I$(SRCDIR)/../mok
-LOCAL_LDFLAGS   = -L$(SRCDIR)/../libeg/ -L$(SRCDIR)/../mok/ \
-                  -L$(SRCDIR)/../EfiLib/ -L$(SRCDIR)/../gzip
+                       -I$(SRCDIR)/../graphics -I$(SRCDIR)/../security
+LOCAL_LDFLAGS   = -L$(SRCDIR)/../graphics/ -L$(SRCDIR)/../security/ \
+                  -L$(SRCDIR)/../efi/ -L$(SRCDIR)/../compression
 LOCAL_LIBS      = -leg -lmok -lEfiLib -lgzip
 
 OBJS            = config.o driver_support.o gpt.o \
@@ -65,7 +65,7 @@ $(TARGET): $(SHLIB_TARGET)
 		   -j .rel -j .rela -j .rel.* -j .rela.* -j .rel* -j .rela* \
 		   -j .reloc --strip-unneeded $(FORMAT) $< $@
 ifneq ($(OMIT_SBAT), 1)
-	    $(OBJCOPY) --add-section .sbat=$(SRCDIR)/../$(BOOT_SBAT_CSV) \
+	    $(OBJCOPY) --add-section .sbat=$(BOOT_SBAT_CSV) \
 		       --adjust-section-vma .sbat+10000000 $@
 endif
 	chmod a-x $(TARGET)

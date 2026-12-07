@@ -11,10 +11,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # Normal Linux fallback launches Plymouth where available; do not silence
 # recovery mode or override an explicit distribution kernel options file.
-grep -Fq 'ro root=%s quiet splash' boot/config.c
-grep -Fq '%s root=/dev/disk/by-partuuid/%s quiet splash' boot/config.c
-grep -Fq 'ro root=%s single' boot/config.c
-grep -Fq '%s root=/dev/disk/by-partuuid/%s single' boot/config.c
+grep -Fq 'ro root=%s quiet splash' src/core/config.c
+grep -Fq '%s root=/dev/disk/by-partuuid/%s quiet splash' src/core/config.c
+grep -Fq 'ro root=%s single' src/core/config.c
+grep -Fq '%s root=/dev/disk/by-partuuid/%s single' src/core/config.c
 
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
@@ -61,9 +61,9 @@ static void FreePool(void *p) {
 static void fsw_unmount(struct fsw_volume *p) { if (!p) abort(); ++nunmounted; }
 static void master_uuid_remove(struct fsw_btrfs_volume *p) { if (!p) abort(); ++nmasters; }
 HEAD
-awk '/^INTN FindMem\(/ { on=1 } on {print} on && /^}/ {exit}' boot/lib.c
-awk '/^static void fsw_btrfs_volume_free\(/ { on=1 } on {print} on && /^}/ {exit}' filesystems/fsw_btrfs.c
-awk '/^static fsw_status_t fsw_btrfs_volume_stat\(/ { on=1 } on {print} on && /^}/ {exit}' filesystems/fsw_btrfs.c
+awk '/^INTN FindMem\(/ { on=1 } on {print} on && /^}/ {exit}' src/core/lib.c
+awk '/^static void fsw_btrfs_volume_free\(/ { on=1 } on {print} on && /^}/ {exit}' src/filesystems/fsw_btrfs.c
+awk '/^static fsw_status_t fsw_btrfs_volume_stat\(/ { on=1 } on {print} on && /^}/ {exit}' src/filesystems/fsw_btrfs.c
 cat <<'MAIN'
 #define CHECK(x) do { if (!(x)) {fprintf(stderr,"failed: %s\n",#x);exit(1);} } while(0)
 int main(void) {
@@ -112,10 +112,10 @@ grep -Fq 'static fsw_status_t fsw_btrfs_volume_stat(' "$work/test.c"
 
 # Exercise actual production code, not a copied decoder. The retired Python
 # generator must not reappear in the source or native release archive.
-test ! -e filesystems/mk_fsw_strfunc.py
+test ! -e src/filesystems/mk_fsw_strfunc.py
 "${CC:-cc}" -std=c11 -Wall -Wextra -Werror -O1 -g -DHOST_POSIX \
     -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie \
-    -I filesystems filesystems/fsw_lib.c tests/fsw-string-regressions.c \
+    -I src/filesystems src/filesystems/fsw_lib.c tests/fsw-string-regressions.c \
     -o "$work/fsw-string-test"
 "$work/fsw-string-test"
 
@@ -145,7 +145,7 @@ static void MyFreePool(void *p) {
 #define MyCopyMem memcpy
 PNG_HEAD
 # Extract allocator entry points and their private size helper together.
-sed -n '/^void\* lodepng_malloc(/,/^int MyStrlen(/{ /^int MyStrlen(/!p; }' libeg/lodepng_xtra.c
+sed -n '/^void\* lodepng_malloc(/,/^int MyStrlen(/{ /^int MyStrlen(/!p; }' src/graphics/lodepng_xtra.c
 cat <<'PNG_MAIN'
 int main(void) {
     unsigned char *a=lodepng_malloc(4), *b;
@@ -181,7 +181,7 @@ PNG_MAIN
 # compilation. The firmware build and smoke tests qualify that separately.
 dispatch="$work/driver-dispatch"
 mkdir -p "$dispatch/test"
-cp filesystems/Makefile "$dispatch/Makefile"
+cp src/filesystems/Makefile "$dispatch/Makefile"
 for profile in tiano gnuefi; do
     case "$profile" in
         tiano) object=fsw_efi.obj ;;
@@ -253,10 +253,10 @@ static size_t StrLen(const CHAR16 *p) { size_t n = 0; while (p[n]) ++n; return n
 static struct { CHAR16 *ExtraKernelVersionStrings; } GlobalConfig;
 CHAR16 *FindCommaDelimited(CHAR16 *, UINTN);
 STRING_HEAD
-sed -n '/^static CHAR16 AsciiLower(/,/^VOID MergeWords(/{ /^VOID MergeWords(/!p; }' boot/mystrings.c
-sed -n '/^BOOLEAN LimitStringLength(/,/^UINTN NumCharsInCommon(/{ /^UINTN NumCharsInCommon(/!p; }' boot/mystrings.c
-sed -n '/^static CHAR16 \*CsvFieldEnd(/,/^BOOLEAN ReplaceSubstring(/{ /^BOOLEAN ReplaceSubstring(/!p; }' boot/mystrings.c
-sed -n '/^BOOLEAN IsValidHex(/,/^UINT64 StrToHex(/{ /^UINT64 StrToHex(/!p; }' boot/mystrings.c
+sed -n '/^static CHAR16 AsciiLower(/,/^VOID MergeWords(/{ /^VOID MergeWords(/!p; }' src/core/mystrings.c
+sed -n '/^BOOLEAN LimitStringLength(/,/^UINTN NumCharsInCommon(/{ /^UINTN NumCharsInCommon(/!p; }' src/core/mystrings.c
+sed -n '/^static CHAR16 \*CsvFieldEnd(/,/^BOOLEAN ReplaceSubstring(/{ /^BOOLEAN ReplaceSubstring(/!p; }' src/core/mystrings.c
+sed -n '/^BOOLEAN IsValidHex(/,/^UINT64 StrToHex(/{ /^UINT64 StrToHex(/!p; }' src/core/mystrings.c
 cat <<'STRING_MAIN'
 static void expect(const CHAR16 *Actual, const CHAR16 *Expected) {
     assert(Actual && StrLen(Actual) == StrLen(Expected));

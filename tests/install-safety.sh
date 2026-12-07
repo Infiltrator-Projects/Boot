@@ -11,25 +11,25 @@ set -euo pipefail
 # The default configuration must offer firmware-registered operating systems
 # even when Linux filesystem driver discovery is incomplete. BOOT itself must
 # not appear as a recursive selection.
-grep -Eq '^scanfor[[:space:]]+f([,[:space:]]|$)' boot.conf-sample
-grep -Fqx 'dont_scan_firmware "BOOT Boot Manager"' boot.conf-sample
+grep -Eq '^scanfor[[:space:]]+f([,[:space:]]|$)' packaging/boot.conf-sample
+grep -Fqx 'dont_scan_firmware "BOOT Boot Manager"' packaging/boot.conf-sample
 # A scanfor directive must not consume a scan slot for its own keyword.
 # In the host parser, the first configured mode is TokenList[1].
-grep -Fq 'GlobalConfig.ScanFor[i] = TokenList[i + 1][0];' boot/config.c
-grep -Fq 'if (i + 1 < TokenCount)' boot/config.c
+grep -Fq 'GlobalConfig.ScanFor[i] = TokenList[i + 1][0];' src/core/config.c
+grep -Fq 'if (i + 1 < TokenCount)' src/core/config.c
 
 # Explicitly excluded partitions must never be handed to firmware
 # ConnectController or re-probed for raw bootcode/SimpleFS. This is a source
 # contract check; the real EFI interaction is exercised by native boot tests.
-grep -Fq 'BootVolumeExcluded(Volumes[VolumeIndex])' boot/driver_support.c
-grep -Fq 'BootVolumeExcluded(Volume)' boot/lib.c
-grep -Fq 'BootVolumeExcluded(Volume)' boot/scan.c
-grep -Fq 'Skipping excluded volume' boot/lib.c
-grep -Fq 'dont_scan_volumes TEST_PARTITION_LABEL' boot.conf-sample
+grep -Fq 'BootVolumeExcluded(Volumes[VolumeIndex])' src/core/driver_support.c
+grep -Fq 'BootVolumeExcluded(Volume)' src/core/lib.c
+grep -Fq 'BootVolumeExcluded(Volume)' src/core/scan.c
+grep -Fq 'Skipping excluded volume' src/core/lib.c
+grep -Fq 'dont_scan_volumes TEST_PARTITION_LABEL' packaging/boot.conf-sample
 
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-awk '/^RootDir=/ {inside=1} /^GetParams "\$@"$/ {exit} inside {print}' boot-native-installer.run > "$work/functions.sh"
+awk '/^RootDir=/ {inside=1} /^GetParams "\$@"$/ {exit} inside {print}' packaging/boot-native-installer.run > "$work/functions.sh"
 bash -n "$work/functions.sh"
 source "$work/functions.sh"
 InstallDir="$work/esp"
@@ -58,9 +58,9 @@ printf 'protected-grub' > "$InstallDir/EFI/ubuntu/grubx64.efi"
 printf 'original-native-binary' > "$BootDir/boot_x64.efi"
 printf 'showtools about\n' > "$ConfFile"
 printf 'icon' > "$IconsDir/test.png"
-cp -a fonts/. "$FontsDir/"
-test -s themes/boot-luxury.jpg || exit 1
-cp themes/boot-luxury.jpg "$ThemesDir/"
+cp -a resources/fonts/. "$FontsDir/"
+test -s resources/themes/boot-luxury.jpg || exit 1
+cp resources/themes/boot-luxury.jpg "$ThemesDir/"
 
 # Exercise the fixed path without requiring a marker or recognising previous
 # BOOT contents. A reinstall deliberately clears the complete BOOT directory.

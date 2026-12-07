@@ -58,20 +58,20 @@ jobs:
           gcc -std=gnu11 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector -fshort-wchar -mno-red-zone -mgeneral-regs-only -fPIC \
             -DEFIX64 -DEFI_FUNCTION_WRAPPER -D__MAKEWITH_GNUEFI \
             -I/usr/include/efi -I/usr/include/efi/x86_64 -I/usr/include/efi/protocol \
-            -I"$PWD/.common-v2/include" -Iinclude -Iboot \
-            -c boot/common_v2_uefi_storage.c -o "$tmp/uefi-storage.o"
+            -I"$PWD/.common-v2/include" -Isrc/include -Isrc/core \
+            -c src/core/common_v2_uefi_storage.c -o "$tmp/uefi-storage.o"
           test -s "$tmp/uefi-storage.o"
           gcc -std=gnu11 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector -fshort-wchar -mno-red-zone -mgeneral-regs-only -fPIC \
             -DEFIX64 -DEFI_FUNCTION_WRAPPER -D__MAKEWITH_GNUEFI \
             -I/usr/include/efi -I/usr/include/efi/x86_64 -I/usr/include/efi/protocol \
-            -I"$PWD/.common-v2/include" -Iinclude -Iboot -c boot/common_v2_uefi.c -o "$tmp/uefi-memory.o"
+            -I"$PWD/.common-v2/include" -Isrc/include -Isrc/core -c src/core/common_v2_uefi.c -o "$tmp/uefi-memory.o"
           test -s "$tmp/uefi-memory.o"
           for source in common_v2; do
             gcc -std=gnu11 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector -fshort-wchar -mno-red-zone -mgeneral-regs-only -fPIC \
               -DEFIX64 -DEFI_FUNCTION_WRAPPER -D__MAKEWITH_GNUEFI \
               -I/usr/include/efi -I/usr/include/efi/x86_64 -I/usr/include/efi/protocol \
-              -I"$PWD/.common-v2/include" -Iinclude -Iboot -Ilibeg -Imok \
-              -c "boot/$source.c" -o "$tmp/$source.o"
+              -I"$PWD/.common-v2/include" -Isrc/include -Isrc/core -Isrc/graphics -Isrc/security \
+              -c "src/core/$source.c" -o "$tmp/$source.o"
           done
           echo 'UEFI storage compilation is not an OVMF mount or boot qualification.'
       - name: Link actual BOOT with both EFI and Common V2 paths
@@ -79,10 +79,10 @@ jobs:
         shell: bash
         run: |
           make COMMON_V2_INCLUDE="$PWD/.common-v2/include" gnuefi
-          test -s boot/boot_x64.efi
-          nm boot/boot_x64.so | grep -F 'BootV2MountVolumes'
+          test -s src/core/boot_x64.efi
+          nm src/core/boot_x64.so | grep -F 'BootV2MountVolumes'
           for driver in ext2 ext4 reiserfs iso9660 hfs btrfs; do
-            test -s "drivers_x64/${driver}_x64.efi"
+            test -s "src/drivers_x64/${driver}_x64.efi"
           done
       - name: Check out independent EXT4 firmware source
         uses: actions/checkout@v4
@@ -248,8 +248,8 @@ jobs:
         if: always()
         shell: bash
         run: |
-          gcc -std=c11 -O2 -Wall -Wextra -Werror packaging/common-v2-verify.c boot/common_v2_elf.c -o /tmp/common-v2-verify
-          bash -n boot-native-installer.run packaging/install-generic.sh packaging/build-release.sh
+          gcc -std=c11 -O2 -Wall -Wextra -Werror packaging/common-v2-verify.c src/core/common_v2_elf.c -o /tmp/common-v2-verify
+          bash -n packaging/boot-native-installer.run packaging/install-generic.sh packaging/build-release.sh
 
   provider-elf-compatibility:
     name: Provider ELF - ${{ matrix.name }}
@@ -361,8 +361,8 @@ jobs:
           module="${modules[0]}"
           name="$(basename "$module" .so | tr '[:upper:]' '[:lower:]')"
           cc -std=c11 -Wall -Wextra -Werror -I"$common" -O2 -fno-tree-loop-distribute-patterns \
-            tests/common_v2_media_test.c boot/common_v2_elf.c boot/common_v2_module.c \
-            boot/common_v2_memory.c -o /tmp/provider-test
+            tests/common_v2_media_test.c src/core/common_v2_elf.c src/core/common_v2_module.c \
+            src/core/common_v2_memory.c -o /tmp/provider-test
           if ! /tmp/provider-test "$module" "$name"; then
             readelf -W -h -l -d -s -r "$module"
             exit 1

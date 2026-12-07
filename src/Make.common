@@ -12,7 +12,7 @@ GNUEFI_ARM64_TARGET_SUPPORT ?= n
 HOSTARCH        = $(shell uname -m | sed s,i[3456789]86,ia32,)
 ARCH            ?= $(HOSTARCH)
 
-BOOT_SBAT_CSV = boot-sbat.csv
+BOOT_SBAT_CSV := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))/../packaging/boot-sbat.csv)
 
 GENFW           = $(TIANOBASE)/BaseTools/Source/C/bin/GenFw
 prefix          = /usr/bin/
@@ -44,7 +44,7 @@ OPTIMFLAGS      = -Os -fno-strict-aliasing -fno-tree-loop-distribute-patterns
 # calling-convention assumptions.
 CFLAGS          = $(OPTIMFLAGS) -fno-stack-protector -fshort-wchar -Wall
 
-GNUEFI_CFLAGS   = -fpic -I$(EFIINC) -I$(EFIINC)/$(ARCH) -I$(EFIINC)/protocol -I../include -I../boot -I../libeg -I../mok -I../gzip
+GNUEFI_CFLAGS   = -fpic -I$(EFIINC) -I$(EFIINC)/$(ARCH) -I$(EFIINC)/protocol -I../include -I../core -I../graphics -I../security -I../compression
 
 TIANO_INCLUDE_DIRS = -I $(TIANOBASE)/MdePkg \
                      -I $(TIANOBASE)/MdePkg/Include \
@@ -53,11 +53,11 @@ TIANO_INCLUDE_DIRS = -I $(TIANOBASE)/MdePkg \
                      -I $(TIANOBASE)/IntelFrameworkPkg/Include \
                      -I $(TIANOBASE)/MdePkg/Include/$(ARCHDIR) \
                      -I .. \
-                     -I ../boot \
-                     -I ../libeg \
-                     -I ../gzip \
+                     -I ../core \
+                     -I ../graphics \
+                     -I ../compression \
                      -I ../include \
-                     -I ../mok
+                     -I ../security
 
 SUBSYSTEM_LDFLAG  =
 GNUEFI_LDSCRIPT   = $(EFICRT0)/elf_$(ARCH)_efi.lds

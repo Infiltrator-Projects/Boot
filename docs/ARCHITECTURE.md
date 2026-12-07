@@ -4,7 +4,7 @@
 
 BOOT is the UEFI boot manager owned by InfiltratorOS and intended to launch **other supported operating systems as well as InfiltratorOS**. It is a firmware-stage application, not an installed operating-system kernel, Linux VFS implementation or replacement for every other firmware boot entry. It must not assume a fixed list of installed systems.
 
-The present executable is `boot/boot_x64.efi`, packaged and installed as `/EFI/InfiltratorOS/BOOT/BOOTX64.EFI`. The current main AMD64 build uses GNU-EFI. Some source files still contain conditional code and alternate firmware build infrastructure; their presence does not establish independently qualified releases for those architectures.
+The present executable is `src/core/boot_x64.efi`, packaged and installed as `/EFI/InfiltratorOS/BOOT/BOOTX64.EFI`. The current main AMD64 build uses GNU-EFI. Some source files still contain conditional code and alternate firmware build infrastructure; their presence does not establish independently qualified releases for those architectures.
 
 ## From firmware entry to a selected loader
 
@@ -15,11 +15,11 @@ The present executable is `boot/boot_x64.efi`, packaged and installed as `/EFI/I
 | `RunMainMenu` returns a selection and an exit reason | A pointer into the current menu inventory | Escape can rebuild that inventory. The old pointer belongs to the menu that supplied it. |
 | `efi_main` dispatches on the entry tag | A child EFI image or a request for a firmware reset | A direct loader and a firmware boot option can have similar titles and still require different firmware calls. |
 
-The branch point is visible in the two cases below. [Entry point](../boot/main.c) · [Menu records](../boot/global.h) · [Loader discovery](../boot/scan.c)
+The branch point is visible in the two cases below. [Entry point](../src/core/main.c) · [Menu records](../src/core/global.h) · [Loader discovery](../src/core/scan.c)
 
-**Selecting a Linux EFI-stub file.** `SetLoaderDefaults` asks `GetMainLinuxOptions` for the primary command line. The first options-file entry supplies the initial arguments. If the kernel directory has no readable options file, the parser tries the volume's fstab and then the discovered root partition. `FindInitrd` searches beside the selected kernel and matches its extracted version. `StartLoader` eventually passes the path and resulting options to `StartEFIImage`. Firmware's loaded-image protocol receives the options length in bytes, including the final CHAR16 terminator. [Options parser](../boot/config.c) · [Kernel and initrd selection](../boot/linux.c) · [EFI handoff](../boot/launch_efi.c)
+**Selecting a Linux EFI-stub file.** `SetLoaderDefaults` asks `GetMainLinuxOptions` for the primary command line. The first options-file entry supplies the initial arguments. If the kernel directory has no readable options file, the parser tries the volume's fstab and then the discovered root partition. `FindInitrd` searches beside the selected kernel and matches its extracted version. `StartLoader` eventually passes the path and resulting options to `StartEFIImage`. Firmware's loaded-image protocol receives the options length in bytes, including the final CHAR16 terminator. [Options parser](../src/core/config.c) · [Kernel and initrd selection](../src/core/linux.c) · [EFI handoff](../src/core/launch_efi.c)
 
-**Selecting a firmware entry.** Suppose the menu entry represents `Boot0007`. The entry contains numeric value 7. `RebootIntoLoader` writes that two-byte value to `BootNext` under the EFI global-variable GUID and requests a cold reset only after the write succeeds. The next firmware boot interprets `Boot0007`. Changing the persistent order uses a separate function, `SetBootDefault`. For example, promoting 7 in `[2, 7, 4, 7]` produces `[7, 2, 4]`, and later duplicates are removed even when the selected entry was already first. Actual firmware write errors are surfaced in the UI rather than being reported as success. [Firmware option records](../boot/install.c) · [One-time selection](../boot/launch_efi.c)
+**Selecting a firmware entry.** Suppose the menu entry represents `Boot0007`. The entry contains numeric value 7. `RebootIntoLoader` writes that two-byte value to `BootNext` under the EFI global-variable GUID and requests a cold reset only after the write succeeds. The next firmware boot interprets `Boot0007`. Changing the persistent order uses a separate function, `SetBootDefault`. For example, promoting 7 in `[2, 7, 4, 7]` produces `[7, 2, 4]`, and later duplicates are removed even when the selected entry was already first. Actual firmware write errors are surfaced in the UI rather than being reported as success. [Firmware option records](../src/core/install.c) · [One-time selection](../src/core/launch_efi.c)
 
 ## Runtime component ownership
 
@@ -27,31 +27,33 @@ The core interfaces are grouped into `boot_services.h` (firmware, storage, strin
 
 | Source | Responsibility |
 | --- | --- |
-| `boot/main.c` | BOOT lifecycle, initialisation, interface orchestration and main event loop |
-| `boot/config.c`, `boot/boot_loaders.h` | Configuration-file parsing and runtime selection settings |
-| `boot/scan.c`, `boot/boot_loaders.h` | Volume/loader discovery, default icon choice, fallback handling and menu entries |
-| `boot/menu.c`, `boot/screen.c`, `boot/pointer.c` | Firmware UI, selection, graphics/text display and user input |
-| `boot/launch_efi.c` | EFI image validation/launch path and filesystem-driver connection during EFI handoff |
-| `boot/linux.c` | Linux EFI-stub kernel-specific boot discovery and option handling |
-| `boot/driver_support.c` | EFI driver binding and controller connection support |
-| `boot/install.c` | BOOT installation-related firmware mechanisms within the UEFI program |
-| `boot/lib.c`, `boot/mystrings.c` | UEFI-facing utilities and string/path handling |
-| `libeg/`, `EfiLib/` | Graphics handling and EFI support routines |
-| `mok/` | Existing Secure Boot-related code and interfaces |
-| `filesystems/` | The six primary built EFI filesystem drivers and additional source/build targets |
-| `boot-native-installer.run` | Single native build-and-install path for the versioned `.run` release |
+| `src/core/main.c` | BOOT lifecycle, initialisation, interface orchestration and main event loop |
+| `src/core/config.c`, `src/core/boot_loaders.h` | Configuration-file parsing and runtime selection settings |
+| `src/core/scan.c`, `src/core/boot_loaders.h` | Volume/loader discovery, default icon choice, fallback handling and menu entries |
+| `src/core/menu.c`, `src/core/screen.c`, `src/core/pointer.c` | Firmware UI, selection, graphics/text display and user input |
+| `src/core/launch_efi.c` | EFI image validation/launch path and filesystem-driver connection during EFI handoff |
+| `src/core/linux.c` | Linux EFI-stub kernel-specific boot discovery and option handling |
+| `src/core/driver_support.c` | EFI driver binding and controller connection support |
+| `src/core/install.c` | BOOT installation-related firmware mechanisms within the UEFI program |
+| `src/core/lib.c`, `src/core/mystrings.c` | UEFI-facing utilities and string/path handling |
+| `src/graphics/`, `src/efi/` | Graphics handling and EFI support routines |
+| `src/security/` | Existing Secure Boot-related code and interfaces |
+| `src/filesystems/` | The six primary built EFI filesystem drivers and additional source/build targets |
+| `packaging/boot-native-installer.run` | Single native build-and-install path for the versioned `.run` release |
 
 The current codebase originated from the original upstream boot-manager implementation. It retains its discovery, menu and EFI filesystem mechanisms; no documentation should claim that those mechanisms were replaced by a new universal boot engine during the recent cleanup. Conversely, the operational history of an upstream boot manager is not transferable hardware certification for BOOT after changes in loader defaults, drivers, build profiles or installer behaviour. The meaningful compatibility claim is limited to the exact paths and environments actually exercised.
 
+The source checkout groups code in `src/`, assets in `resources/` and install tooling in `packaging/`. The native installer stages a separate temporary installation payload; generic packaging likewise preserves the previous installed file hierarchy. Historical audit references describe their original revisions.
+
 ## Volume discovery and filesystem-driver contract
 
-Filesystem-private definitions and on-disk layouts now reside in their owning C files. The shared EFI bridge includes its time/string conversion helpers, and the platform-specific base declarations retain their original conditional compilation. Shim and security-policy callbacks share `mok/mok.c`; the EFI file utility remains separate. These are source-layout changes, not a new filesystem ABI or a change to the six independent EFI driver outputs.
+Filesystem-private definitions and on-disk layouts now reside in their owning C files. The shared EFI bridge includes its time/string conversion helpers, and the platform-specific base declarations retain their original conditional compilation. Shim and security-policy callbacks share `src/security/mok.c`; the EFI file utility remains separate. These are source-layout changes, not a new filesystem ABI or a change to the six independent EFI driver outputs.
 
 UEFI firmware exposes device handles and protocols. BOOT performs firmware-stage discovery and uses EFI filesystem drivers to make additional volumes readable. The GNU-EFI make target builds the EFI application and the EXT2, EXT4, ReiserFS, ISO 9660, HFS-family and Btrfs drivers as separately built `*_x64.efi` files. The native installer requires each of these drivers and installs them beneath BOOT's own `drivers_x64/` folder.
 
 BOOT retains all six existing EFI filesystem drivers. Common V2 freestanding AMD64 ELF `.so` modules are an additional, independently managed filesystem path, not a replacement for the EFI drivers. Existing readable EFI volumes retain precedence. BOOT itself discovers, authenticates, maps and mounts eligible modules at runtime; the filesystem projects own module implementation and deployment. See [Common V2 development](COMMON_V2_DEVELOPMENT.md) for the precise ABI, platform trust and historical qualification evidence.
 
-At startup `boot/main.c` scans volumes, reads configuration, loads EFI drivers, discovers LVM volumes and rescans. `BootV2MountVolumes` then considers only unclaimed eligible logical partitions and publishes read-only Simple File System protocols; a successful mount triggers another scan. It rejects overlapping provider claims. Both paths use the existing OS scanner. A hosted Linux `.so`, freestanding ELF payload and PE/COFF EFI driver are distinct binary types; only qualified firmware-compatible ELF modules are admitted by the Common V2 loader.
+At startup `src/core/main.c` scans volumes, reads configuration, loads EFI drivers, discovers LVM volumes and rescans. `BootV2MountVolumes` then considers only unclaimed eligible logical partitions and publishes read-only Simple File System protocols; a successful mount triggers another scan. It rejects overlapping provider claims. Both paths use the existing OS scanner. A hosted Linux `.so`, freestanding ELF payload and PE/COFF EFI driver are distinct binary types; only qualified firmware-compatible ELF modules are admitted by the Common V2 loader.
 
 A loader is discoverable only if BOOT can reach its volume, identify a candidate and accept the candidate as a loader. A recognized filesystem signature is not a guarantee that its contents can be read. Similarly, discovery of a kernel file does not by itself prove its command line, initrd, EFI-stub compatibility or successful operating-system start.
 
@@ -59,7 +61,7 @@ A loader is discoverable only if BOOT can reach its volume, identify a candidate
 
 The configured operating-system selection is a **presentation policy** on top of general discovery, not a set of hard-coded OS choices.
 
-The currently maintained defaults in `boot.conf-sample` are:
+The currently maintained defaults in `packaging/boot.conf-sample` are:
 
 ```ini
 timeout 20
@@ -86,7 +88,7 @@ The generic AMD64 `.deb` installs its precompiled EFI binary, six drivers and re
 
 ## Build and release ownership
 
-`Makefile` calls the GNU-EFI build for `libeg/`, `mok/`, `gzip/`, `EfiLib/`, `boot/` and `filesystems/`. `packaging/build-release.sh` pins the exact source commit in the downloadable `.run` and creates an installing generic `.deb` plus checksums. `packaging/test-release.sh` verifies artifact metadata, expected driver contents and native-install structure.
+`Makefile` calls the GNU-EFI build for `src/graphics/`, `src/security/`, `src/compression/`, `src/efi/`, `src/core/` and `src/filesystems/`. `packaging/build-release.sh` pins the exact source commit in the downloadable `.run` and creates an installing generic `.deb` plus checksums. `packaging/test-release.sh` verifies artifact metadata, expected driver contents and native-install structure.
 
 Automatic `.github/workflows/boot.yml` builds, packages and publishes BOOT. `.github/workflows/boot-regression.yml` is a separate manual regression workflow; `common-v2-development.yml` provides separate development and ecosystem qualification. Publication is not gated by these regression suites and is not evidence that they ran on the published revision. The source tree also includes older or alternative make targets; only the explicit native release path is authoritative for the shipped `.run`.
 
@@ -98,7 +100,7 @@ paths check that manifest and the 23-file inventory before installing.
 This is a packaging integrity condition, not a runtime cryptographic
 attestation inside the UEFI text renderer.
 
-`libeg/ttf.c` contains the real outline renderer. Each registered font
+`src/graphics/ttf.c` contains the real outline renderer. Each registered font
 is loaded from BOOT's own EFI directory and passed through structural
 TrueType table checks before `stb_truetype` initialisation. Three
 provisional role mappings select among the full inventory; they are not
@@ -139,31 +141,31 @@ Input surfaces include ESP directory entries, filesystem metadata, configuration
 
 BOOT's native installer distinguishes signing keys from firmware/shim authentication of launched EFI images. `GenerateKeys` and `SignOneBinary` handle signing material; `InstallSBKey` may request MOK enrollment requiring later firmware confirmation. The generic `.deb` installs its prebuilt image without claiming that Secure Boot will accept it.
 
-The separate `boot-sb-healthcheck` script reads trust-database and certificate metadata but also contains interactive paths that replace keys or initiate further administrative actions. It is not a purely observational scanner, and certificate expiry alone is not proof of a Secure Boot failure.
+The separate `packaging/boot-sb-healthcheck` script reads trust-database and certificate metadata but also contains interactive paths that replace keys or initiate further administrative actions. It is not a purely observational scanner, and certificate expiry alone is not proof of a Secure Boot failure.
 
 ## Cross-boundary contracts requiring explicit qualification
 
 ### FSW block I/O and cache geometry
 
-`filesystems/fsw_efi.c:fsw_efi_read_block` receives a logical physical-block index, converts it into a byte offset using `phys_blocksize`, and reads through firmware Disk I/O. The adapter holds two 128 KiB read-ahead windows; a cache hit is meant to be restricted to the same mounted volume and to a window containing the full requested block. When a wide read or cache allocation fails, it falls back to a one-block read. `LastIOStatus` records the resulting firmware status.
+`src/filesystems/fsw_efi.c:fsw_efi_read_block` receives a logical physical-block index, converts it into a byte offset using `phys_blocksize`, and reads through firmware Disk I/O. The adapter holds two 128 KiB read-ahead windows; a cache hit is meant to be restricted to the same mounted volume and to a window containing the full requested block. When a wide read or cache allocation fails, it falls back to a one-block read. `LastIOStatus` records the resulting firmware status.
 
 This path does **not** currently establish that multiplication of the block index and block size fits the offset width. It also performs endpoint additions in cache-hit checks without explicit overflow proof, and assumes that the caller supplies a buffer large enough for `phys_blocksize`. These requirements are preconditions in practice, not validated properties. The cache must not be treated as an independently trustworthy source of media identity after controller or media changes without corresponding invalidation.
 
 ### Fallback-loader equivalence
 
-`boot/scan.c:DuplicatesFallback` opens the candidate and architecture fallback from the same volume. Equal reported file sizes allow it to allocate two buffers, read the contents and compare them. As written, the routine does not impose a file-size cap, does not check a possible NULL from `LibFileInfo`, and does not independently confirm both returned read lengths before `CompareMem`. Its boolean result is a menu-filtering heuristic, **not** a secure equivalence or authenticity assertion. `FALSE` can mean that either file was unavailable or unreadable, an allocation failed, or the bytes differed.
+`src/core/scan.c:DuplicatesFallback` opens the candidate and architecture fallback from the same volume. Equal reported file sizes allow it to allocate two buffers, read the contents and compare them. As written, the routine does not impose a file-size cap, does not check a possible NULL from `LibFileInfo`, and does not independently confirm both returned read lengths before `CompareMem`. Its boolean result is a menu-filtering heuristic, **not** a secure equivalence or authenticity assertion. `FALSE` can mean that either file was unavailable or unreadable, an allocation failed, or the bytes differed.
 
 ### EFI child-image execution
 
-`boot/launch_efi.c:StartEFIImage` first classifies a candidate loader, then delegates loading to UEFI `LoadImage`. The classifier is not an authenticity check. For gzip input, BOOT rejects compressed files that are empty or larger than `512 MiB / 10`, allocates at most ten times the compressed size, and passes the decoder's actual reported output byte count to `LoadImage` only after successful decompression. A `LoadedImage` options buffer is held across `StartImage`; the size is counted in bytes and includes the CHAR16 terminator. A child image that loads or returns does not establish successful operating-system boot. Driver images deliberately remain resident when needed for installed protocols.
+`src/core/launch_efi.c:StartEFIImage` first classifies a candidate loader, then delegates loading to UEFI `LoadImage`. The classifier is not an authenticity check. For gzip input, BOOT rejects compressed files that are empty or larger than `512 MiB / 10`, allocates at most ten times the compressed size, and passes the decoder's actual reported output byte count to `LoadImage` only after successful decompression. A `LoadedImage` options buffer is held across `StartImage`; the size is counted in bytes and includes the CHAR16 terminator. A child image that loads or returns does not establish successful operating-system boot. Driver images deliberately remain resident when needed for installed protocols.
 
 ### Configuration-file length and encoding semantics
 
-`boot/config.c:ReadFile` obtains an advertised `UINT64` file length, narrows it to `UINTN` for allocation and uses the eventual read byte count as `BOOT_FILE.BufferSize`. The separately returned size is assigned before the read. There is no explicit pre-allocation check that the advertised length is representable in `UINTN`; a successful read status alone need not imply that the advertised file length was fully consumed. BOM detection distinguishes UTF-16LE and a UTF-8-labelled path, but `ReadLine` currently widens individual bytes rather than decoding UTF-8 sequences. Consequently, non-ASCII UTF-8 text does not have a demonstrated Unicode-correct parse contract.
+`src/core/config.c:ReadFile` obtains an advertised `UINT64` file length, narrows it to `UINTN` for allocation and uses the eventual read byte count as `BOOT_FILE.BufferSize`. The separately returned size is assigned before the read. There is no explicit pre-allocation check that the advertised length is representable in `UINTN`; a successful read status alone need not imply that the advertised file length was fully consumed. BOM detection distinguishes UTF-16LE and a UTF-8-labelled path, but `ReadLine` currently widens individual bytes rather than decoding UTF-8 sequences. Consequently, non-ASCII UTF-8 text does not have a demonstrated Unicode-correct parse contract.
 
 ### Driver file discovery versus driver binding
 
-`boot/driver_support.c:ScanDriverDir` increments its count upon finding a candidate EFI file, before inspecting the result of `StartEFIImage`. `LoadDrivers` uses a positive count to trigger reconnection and a volume rescan. That Boolean reports discovered candidate files, not confirmed driver installation, authentication, protocol binding or filesystem readability. Any operational claim about newly readable volumes requires inspection after the rescan and an actual read-path test.
+`src/core/driver_support.c:ScanDriverDir` increments its count upon finding a candidate EFI file, before inspecting the result of `StartEFIImage`. `LoadDrivers` uses a positive count to trigger reconnection and a volume rescan. That Boolean reports discovered candidate files, not confirmed driver installation, authentication, protocol binding or filesystem readability. Any operational claim about newly readable volumes requires inspection after the rescan and an actual read-path test.
 
 ### Evidence distinction
 
@@ -171,7 +173,7 @@ These descriptions are source-inspection findings. They do not imply that fuzzin
 
 ## Source contract: image classification versus authenticated execution
 
-`boot/launch_efi.c:IsValidLoader` is a format classifier, not a complete
+`src/core/launch_efi.c:IsValidLoader` is a format classifier, not a complete
 PE validator or a signature verifier. Its current native-image probe requests
 4096 bytes, reads the DOS PE-offset field before confirming that the requested
 number of bytes was returned, and compares an architecture signature only
@@ -197,7 +199,7 @@ is trustworthy or will execute. Its NULL-argument branch presently returns
 result as proof of a successful file read. The unchecked early allocations and
 short-header access are documented above as defects, not intended contracts.
 
-`boot/scan.c:DuplicatesFallback` answers a different question: whether a
+`src/core/scan.c:DuplicatesFallback` answers a different question: whether a
 candidate resembles the fallback file sufficiently to suppress a duplicated
 menu entry. It opens the two files separately, allocates based on reported
 `EFI_FILE_INFO.FileSize`, and compares data without independently proving that
@@ -209,7 +211,7 @@ OS-boot or filesystem-readiness guarantee.
 
 ## Source contract: firmware BootOrder enumeration
 
-`boot/install.c:FindBootOrderEntries` receives `BootOrder` as a byte-sized EFI
+`src/core/install.c:FindBootOrderEntries` receives `BootOrder` as a byte-sized EFI
 variable, rejects odd byte counts, and iterates its 16-bit option numbers.
 For each readable `Boot####` record it bounds the UTF-16 label terminator
 and the declared device-path span before separately allocating owned copies.
@@ -228,7 +230,7 @@ partial firmware change, and documentation or UI messages must reflect it.
 
 ## Source contract: driver binding lifetime
 
-`filesystems/fsw_efi.c:fsw_efi_DriverBinding_Start` borrows `BlockIo`
+`src/filesystems/fsw_efi.c:fsw_efi_DriverBinding_Start` borrows `BlockIo`
 through `EFI_OPEN_PROTOCOL_GET_PROTOCOL`, opens `DiskIo` with
 `EFI_OPEN_PROTOCOL_BY_DRIVER`, allocates an owning volume record, mounts the
 FSW backend and publishes a Simple File System interface only after mount
@@ -243,19 +245,19 @@ malformed or unsupported volume are safe.
 
 ### Firmware boot-option parsing
 
-`FindBootOrderEntries` consumes `BootOrder` as a sequence of 16-bit option numbers, obtains matching `Boot####` variable records, and constructs a caller-owned linked list. A record is not a valid candidate merely because the variable read succeeded: its fixed header, terminated UTF-16 description, bounded file-path span and terminal device-path node must all be consistent. The parser does not authenticate the executable at that path, establish that it exists, or certify that firmware can launch it. [Implementation](../boot/install.c)
+`FindBootOrderEntries` consumes `BootOrder` as a sequence of 16-bit option numbers, obtains matching `Boot####` variable records, and constructs a caller-owned linked list. A record is not a valid candidate merely because the variable read succeeded: its fixed header, terminated UTF-16 description, bounded file-path span and terminal device-path node must all be consistent. The parser does not authenticate the executable at that path, establish that it exists, or certify that firmware can launch it. [Implementation](../src/core/install.c)
 
 The parser is deliberately **not an all-or-nothing enumeration**. Malformed or missing options are skipped; an allocation failure can return a valid prefix. Consequently, an empty or shortened result is ambiguous: it must not be used as proof that the firmware has no more options. By contrast, `DeleteInvalidBootEntries` reads every referenced option before publishing a replacement `BootOrder`, and treats read errors other than `EFI_NOT_FOUND` as barriers to mutation. Its cleanup is not transactional with the preceding deletion of a `Boot####` variable: deleting the option may succeed while rewriting `BootOrder` fails.
 
 ### Controller rebinding and filesystem visibility
 
-`ConnectFilesystemDriver` enumerates Disk I/O handles, ignores non-logical partitions and volumes already exposing Simple File System, then inspects driver-open records. A successful disconnect permits a new `ConnectController` attempt. The routine returns `VOID` and does not propagate the outcome of these firmware calls. Controller reconnection can change the set of accessible volumes, so discovery must be repeated. [Implementation](../boot/driver_support.c)
+`ConnectFilesystemDriver` enumerates Disk I/O handles, ignores non-logical partitions and volumes already exposing Simple File System, then inspects driver-open records. A successful disconnect permits a new `ConnectController` attempt. The routine returns `VOID` and does not propagate the outcome of these firmware calls. Controller reconnection can change the set of accessible volumes, so discovery must be repeated. [Implementation](../src/core/driver_support.c)
 
 `LoadDrivers` returns a Boolean derived from matching driver filenames, **not** a count of successfully launched or bound drivers. A positive result authorises a rescan but is not proof of filesystem readability. The installed EFI driver protocol, the filesystem's mount operation and an actual file read are independent evidence stages. This is the current firmware-driver design; it is distinct from the additional implemented Common V2 `.so` interface.
 
 ### Filesystem-driver resource ownership
 
-`fsw_efi_DriverBinding_Start` borrows Block I/O with `GET_PROTOCOL`, acquires Disk I/O with `BY_DRIVER`, allocates a volume record, mounts the filesystem-neutral FSW backend and publishes Simple File System only after mounting succeeds. The installed protocol is embedded in the volume allocation, so the allocation cannot be released while the protocol remains published. Failure cleanup unmounts, frees and closes the driver's Disk I/O acquisition. [Implementation](../filesystems/fsw_efi.c)
+`fsw_efi_DriverBinding_Start` borrows Block I/O with `GET_PROTOCOL`, acquires Disk I/O with `BY_DRIVER`, allocates a volume record, mounts the filesystem-neutral FSW backend and publishes Simple File System only after mounting succeeds. The installed protocol is embedded in the volume allocation, so the allocation cannot be released while the protocol remains published. Failure cleanup unmounts, frees and closes the driver's Disk I/O acquisition. [Implementation](../src/filesystems/fsw_efi.c)
 
 `fsw_efi_DriverBinding_Stop` must successfully uninstall Simple File System before freeing its containing volume; otherwise firmware could retain a pointer into freed memory. After uninstall it unmounts, releases the volume, closes Disk I/O and clears the FSW cache. These paths require fault-injected protocol-install/uninstall tests and real metadata-read tests before their failure behaviour can be treated as qualified across firmwares.
 
@@ -263,18 +265,18 @@ The parser is deliberately **not an all-or-nothing enumeration**. Malformed or m
 
 The comments on the following routines now state observed limitations rather than imply safety that the implementation does not establish:
 
-- [`GenerateWaitList`](../boot/menu.c) allocates its global EFI event array without checking the allocation before indexing it. A later invocation may replace the global pointer without releasing the earlier array. Its caller must not interpret the VOID return as evidence of allocation success.
-- [`IsSymbolicLink`](../boot/scan.c) compares EFI directory metadata with a separately opened file's length. It does not prove symbolic-link identity, can classify read failures as mismatches, and does not currently close a successfully opened file handle.
-- [`GetFirstOptionsFromFile`](../boot/config.c) copies the first Linux command-line entry but frees only the `BOOT_FILE` wrapper; the options-file payload's lifetime must be established independently.
-- [`EfivarGetRaw`](../boot/lib.c) may use BOOT's file-backed variable directory for the BOOT vendor GUID; a failed file read after opening that directory does not trigger a firmware-variable retry. Firmware allocation capacity is derived from a pointer-size multiplication rather than a literal maximum byte count.
+- [`GenerateWaitList`](../src/core/menu.c) allocates its global EFI event array without checking the allocation before indexing it. A later invocation may replace the global pointer without releasing the earlier array. Its caller must not interpret the VOID return as evidence of allocation success.
+- [`IsSymbolicLink`](../src/core/scan.c) compares EFI directory metadata with a separately opened file's length. It does not prove symbolic-link identity, can classify read failures as mismatches, and does not currently close a successfully opened file handle.
+- [`GetFirstOptionsFromFile`](../src/core/config.c) copies the first Linux command-line entry but frees only the `BOOT_FILE` wrapper; the options-file payload's lifetime must be established independently.
+- [`EfivarGetRaw`](../src/core/lib.c) may use BOOT's file-backed variable directory for the BOOT vendor GUID; a failed file read after opening that directory does not trigger a firmware-variable retry. Firmware allocation capacity is derived from a pointer-size multiplication rather than a literal maximum byte count.
 
 These are defects or behaviour limits documented from source inspection, **not corrections to execution**. The validation plan must specify corresponding failed-allocation, interrupted-read and repeated-call fixtures before the affected contracts can be declared qualified.
 
 ### Linux loader-option and cache ownership boundaries
 
-[`StoreLoaderName`](../boot/main.c) writes a UTF-16 title for later menu selection but has a VOID result and discards the EFI variable-write status; persistence cannot be asserted from its return. [`AddInitrdToOptions`](../boot/linux.c) returns a separately allocated option string while borrowing its inputs, and presently has an unguarded route to string-search operations when options are NULL but an initrd is supplied.
+[`StoreLoaderName`](../src/core/main.c) writes a UTF-16 title for later menu selection but has a VOID result and discards the EFI variable-write status; persistence cannot be asserted from its return. [`AddInitrdToOptions`](../src/core/linux.c) returns a separately allocated option string while borrowing its inputs, and presently has an unguarded route to string-search operations when options are NULL but an initrd is supplied.
 
-[`fsw_block_get`](../filesystems/fsw_core.c) gives the caller a pinned, borrowed cache buffer. Its reference count must be released before the containing volume or cache is destroyed. Cache growth uses a doubling strategy without locally checking all integer-size arithmetic; exhaustion and extreme size cases need independently verified behaviour.
+[`fsw_block_get`](../src/filesystems/fsw_core.c) gives the caller a pinned, borrowed cache buffer. Its reference count must be released before the containing volume or cache is destroyed. Cache growth uses a doubling strategy without locally checking all integer-size arithmetic; exhaustion and extreme size cases need independently verified behaviour.
 
 ## Unverified architectural objectives
 
@@ -287,14 +289,14 @@ The following table records code-level relationships rather than a promise of co
 
 | Transition | Inputs and mutable state | Ownership / failure consequence | Primary implementation |
 | --- | --- | --- | --- |
-| Firmware entry → volume scan | EFI image handle, system table, controller protocol database | Volume records depend on firmware handles and successful protocol acquisition; an inaccessible filesystem is not an empty one | `boot/main.c`, `boot/lib.c` |
-| Network discovery → optional iPXE child | iPXE discovery EFI file and loader on BOOT's own volume | Unlike disk scanning, this can call firmware LoadImage/StartImage while constructing the menu; exit data and cloned volume ownership need separate scrutiny | `boot/scan.c` |
-| Configuration → menu inventory | Config bytes, volume identifiers, scan/exclusion flags | Parser state determines visibility. Hiding a candidate does not delete an EFI file or NVRAM record | `boot/config.c`, `boot/scan.c` |
-| Menu selection → action | Selected menu record, entry tag, current inventory | Menu entries and their submenus belong to the inventory that produced them; a rescan invalidates previous selection pointers | `boot/menu.c`, `boot/main.c`, `boot/global.h` |
-| EFI launch | Candidate path, volume handle, optional UTF-16 load options | EFI image classification precedes authentication/firmware launch. Option buffers must survive the firmware call and statuses must propagate | `boot/launch_efi.c` |
-| Firmware Boot#### selection | Binary NVRAM option and device-path metadata | `BootNext` is a one-shot selection. Persistent `BootOrder` promotion deduplicates the selected number; stale-record cleanup drops numbers only for EFI_NOT_FOUND. UEFI write errors are displayed to the user | `boot/install.c`, `boot/launch_efi.c` |
-| Filesystem mount/read | Block and Disk I/O protocols, on-disk metadata, FSW dnodes/streams | Per-volume caches and open streams have separate lifetimes; a recognised magic number is not proof of a valid directory or file | `filesystems/fsw_efi.c`, `filesystems/fsw_core.c` |
-| Native or generic reinstall | Mounted ESP, BOOT directory and BootOrder records | The reserved BOOT directory is intentionally replaced; unrelated EFI bootloaders remain untouched | `boot-native-installer.run`, `packaging/install-generic.sh` |
+| Firmware entry → volume scan | EFI image handle, system table, controller protocol database | Volume records depend on firmware handles and successful protocol acquisition; an inaccessible filesystem is not an empty one | `src/core/main.c`, `src/core/lib.c` |
+| Network discovery → optional iPXE child | iPXE discovery EFI file and loader on BOOT's own volume | Unlike disk scanning, this can call firmware LoadImage/StartImage while constructing the menu; exit data and cloned volume ownership need separate scrutiny | `src/core/scan.c` |
+| Configuration → menu inventory | Config bytes, volume identifiers, scan/exclusion flags | Parser state determines visibility. Hiding a candidate does not delete an EFI file or NVRAM record | `src/core/config.c`, `src/core/scan.c` |
+| Menu selection → action | Selected menu record, entry tag, current inventory | Menu entries and their submenus belong to the inventory that produced them; a rescan invalidates previous selection pointers | `src/core/menu.c`, `src/core/main.c`, `src/core/global.h` |
+| EFI launch | Candidate path, volume handle, optional UTF-16 load options | EFI image classification precedes authentication/firmware launch. Option buffers must survive the firmware call and statuses must propagate | `src/core/launch_efi.c` |
+| Firmware Boot#### selection | Binary NVRAM option and device-path metadata | `BootNext` is a one-shot selection. Persistent `BootOrder` promotion deduplicates the selected number; stale-record cleanup drops numbers only for EFI_NOT_FOUND. UEFI write errors are displayed to the user | `src/core/install.c`, `src/core/launch_efi.c` |
+| Filesystem mount/read | Block and Disk I/O protocols, on-disk metadata, FSW dnodes/streams | Per-volume caches and open streams have separate lifetimes; a recognised magic number is not proof of a valid directory or file | `src/filesystems/fsw_efi.c`, `src/filesystems/fsw_core.c` |
+| Native or generic reinstall | Mounted ESP, BOOT directory and BootOrder records | The reserved BOOT directory is intentionally replaced; unrelated EFI bootloaders remain untouched | `packaging/boot-native-installer.run`, `packaging/install-generic.sh` |
 
 ### Firmware image and directory ownership
 
@@ -304,7 +306,7 @@ The directory iterator borrows its caller's parent directory and owns only a suc
 
 Btrfs cleanup frees every recovery-cache buffer through its own array slot rather than repeatedly freeing slot zero. Its EFI free-space statistic is now `max(total_bytes - bytes_used, 0)`, a logical-space estimate rather than a promise that profiled or degraded devices are writable. Native source-isolated tests exercise both rules, not full firmware execution.
 
-The FSW core expresses a file as a stream over logical extents. A physical extent translates through block caching, a buffered extent provides decoder- or backend-owned bytes, and a sparse extent supplies zero bytes. The backend's extent units and the host's physical block units must remain distinct. Open streams retain independent positions even where they share a volume cache. See `filesystems/design.dox` for a worked block-boundary example.
+The FSW core expresses a file as a stream over logical extents. A physical extent translates through block caching, a buffered extent provides decoder- or backend-owned bytes, and a sparse extent supplies zero bytes. The backend's extent units and the host's physical block units must remain distinct. Open streams retain independent positions even where they share a volume cache. See `src/filesystems/design.dox` for a worked block-boundary example.
 
 This is a reader design, **not Common V2 conformance**. The shipped driver-binding layer publishes UEFI Simple File System protocols. The legacy driver-binding layer does not authenticate or execute Common V2 `.so` modules; that responsibility belongs to the separate Common V2 runtime.
 
@@ -316,7 +318,7 @@ The list API `AddListElement` remains `VOID`: it now avoids dereferencing a fail
 
 The EXT4 reader currently admits the RECOVER feature bit and does not replay a journal. This is the existing read-only behaviour, not proof that an observed boot has failed; consistency behaviour on recovery-required volumes remains unqualified. Targeted source guards now constrain NTFS attribute-name offsets, index-entry name lengths and ISO SUSP SP marker reads; the existing NTFS compressed/attribute decoder and ISO continuation-area reader still require malformed-image regression evidence. These narrowly scoped changes do **not** establish complete parser safety or boot compatibility.
 
-The obsolete standalone `filesystems/Makefile` installation target has been removed; only the installing native `.run` and generic `.deb` are supported deployment paths. The POSIX filesystem exerciser now defaults to its shipped EXT2 backend instead of referencing the absent XFS source. Hosted parser compilation does not qualify EFI driver binding, Secure Boot or actual volume reads.
+The obsolete standalone `src/filesystems/Makefile` installation target has been removed; only the installing native `.run` and generic `.deb` are supported deployment paths. The POSIX filesystem exerciser now defaults to its shipped EXT2 backend instead of referencing the absent XFS source. Hosted parser compilation does not qualify EFI driver binding, Secure Boot or actual volume reads.
 
 ## Source-level boundary and ownership cross-reference
 
@@ -324,17 +326,17 @@ The following map identifies non-obvious contracts recorded in the maintained so
 
 | Boundary | Observed contract or implementation limitation | Source |
 | --- | --- | --- |
-| Entry and rescanning | `efi_main` establishes firmware services before discovery; `RescanAll` invalidates selections tied to the previous inventory. `SecureBootUninstall` requests a reset if policy-hook removal fails | `boot/main.c`, `boot/scan.c` |
-| Loader and tool discovery | `ScanEfiFiles` checks each available volume, and `IsValidTool` applies visibility rules; ELF/PE detection and menu publication do not establish image authentication or successful startup | `boot/scan.c`, `boot/launch_efi.c` |
-| Menu ownership | Entries and selected pointers belong to the current scan. Editing load options replaces an allocation only on editor success; hiding a tag persists BOOT-private display preferences | `boot/menu.c`, `boot/line_edit.c` |
-| Firmware variables | `EfivarGetRaw` returns an owned buffer; private BOOT variables can use file storage, while EFI-global `BootOrder` is firmware state. `BootNext` is one-shot, unlike persistent order changes | `boot/lib.c`, `boot/install.c`, `boot/launch_efi.c` |
-| Firmware device paths and BDS | Text printers operate on firmware-supplied node formats without an independently bounded whole-path buffer. Controller reconnection changes firmware handle topology and is not a filesystem read test | `EfiLib/DevicePath.c`, `EfiLib/BdsConnect.c`, `boot/driver_support.c` |
-| Shared filesystem reader | An FSW dnode carries a volume/parent reference; streams own independent byte cursors, while extent mapping and cached physical blocks have distinct units and lifetimes | `filesystems/fsw_core.c`, `filesystems/fsw_efi.c` |
-| EXT2 and EXT4 | An inode is fetched from a block-aligned inode table and copied out of the borrowed cache block. The EXT4 reader's current low-word file-size handling and non-replaying journal policy remain explicit limits | `filesystems/fsw_ext2.c`, `filesystems/fsw_ext4.c` |
-| NTFS and HFS | NTFS `$UpCase` comparisons are not full Unicode normalisation, and its zero free-byte result is unimplemented accounting, not evidence of a full disk. HFS used-space figures rely on volume metadata | `filesystems/fsw_ntfs.c`, `filesystems/fsw_hfs.c` |
-| ISO 9660 and ReiserFS | ISO Rock Ridge name continuations and ReiserFS tree item offsets originate on disk. Directory-entry names borrow record bytes until node construction copies them; untested malformed continuation cases remain | `filesystems/fsw_iso9660.c`, `filesystems/fsw_reiserfs.c` |
-| Btrfs | Tree and inode numbers jointly identify nodes across subvolumes; RAID/parity paths use their own stripe and recovery-cache ownership. Metadata access is not a promise of support for every device topology | `filesystems/fsw_btrfs.c` |
-| Graphics and font handling | Image planes use EFI pool ownership, and UI cursor snapshots must not survive restoration. `egDisplayMessage` currently does not free its temporary rendered image; font getters assume successful/preceding preparation | `libeg/image.c`, `libeg/screen.c`, `libeg/ttf.c` |
+| Entry and rescanning | `efi_main` establishes firmware services before discovery; `RescanAll` invalidates selections tied to the previous inventory. `SecureBootUninstall` requests a reset if policy-hook removal fails | `src/core/main.c`, `src/core/scan.c` |
+| Loader and tool discovery | `ScanEfiFiles` checks each available volume, and `IsValidTool` applies visibility rules; ELF/PE detection and menu publication do not establish image authentication or successful startup | `src/core/scan.c`, `src/core/launch_efi.c` |
+| Menu ownership | Entries and selected pointers belong to the current scan. Editing load options replaces an allocation only on editor success; hiding a tag persists BOOT-private display preferences | `src/core/menu.c`, `src/core/line_edit.c` |
+| Firmware variables | `EfivarGetRaw` returns an owned buffer; private BOOT variables can use file storage, while EFI-global `BootOrder` is firmware state. `BootNext` is one-shot, unlike persistent order changes | `src/core/lib.c`, `src/core/install.c`, `src/core/launch_efi.c` |
+| Firmware device paths and BDS | Text printers operate on firmware-supplied node formats without an independently bounded whole-path buffer. Controller reconnection changes firmware handle topology and is not a filesystem read test | `src/efi/DevicePath.c`, `src/efi/BdsConnect.c`, `src/core/driver_support.c` |
+| Shared filesystem reader | An FSW dnode carries a volume/parent reference; streams own independent byte cursors, while extent mapping and cached physical blocks have distinct units and lifetimes | `src/filesystems/fsw_core.c`, `src/filesystems/fsw_efi.c` |
+| EXT2 and EXT4 | An inode is fetched from a block-aligned inode table and copied out of the borrowed cache block. The EXT4 reader's current low-word file-size handling and non-replaying journal policy remain explicit limits | `src/filesystems/fsw_ext2.c`, `src/filesystems/fsw_ext4.c` |
+| NTFS and HFS | NTFS `$UpCase` comparisons are not full Unicode normalisation, and its zero free-byte result is unimplemented accounting, not evidence of a full disk. HFS used-space figures rely on volume metadata | `src/filesystems/fsw_ntfs.c`, `src/filesystems/fsw_hfs.c` |
+| ISO 9660 and ReiserFS | ISO Rock Ridge name continuations and ReiserFS tree item offsets originate on disk. Directory-entry names borrow record bytes until node construction copies them; untested malformed continuation cases remain | `src/filesystems/fsw_iso9660.c`, `src/filesystems/fsw_reiserfs.c` |
+| Btrfs | Tree and inode numbers jointly identify nodes across subvolumes; RAID/parity paths use their own stripe and recovery-cache ownership. Metadata access is not a promise of support for every device topology | `src/filesystems/fsw_btrfs.c` |
+| Graphics and font handling | Image planes use EFI pool ownership, and UI cursor snapshots must not survive restoration. `egDisplayMessage` currently does not free its temporary rendered image; font getters assume successful/preceding preparation | `src/graphics/image.c`, `src/graphics/screen.c`, `src/graphics/ttf.c` |
 
 This review deliberately left those runtime and resource-management limitations unchanged. A comment-only change cannot be presented as a repair to an unverified algorithm or a substitute for firmware and malformed-image regressions.
 
@@ -342,8 +344,8 @@ Evidence and remaining regressions are listed in [Validation](VALIDATION.md).
 
 ## Commentary and implementation evidence boundaries
 
-The maintained interface headers describe the ownership and side effects that a caller must understand before invoking a firmware routine. [Loader discovery](../boot/boot_loaders.h) distinguishes menu population from execution, but the network discovery path may invoke an EFI child during scanning; treating every scan as passive would be incorrect. [Volume and directory interfaces](../boot/boot_services.h) distinguish a recognised volume from an open firmware filesystem, document the directory iterator's short-lived entry buffers, and call out the existing `FindVolumeAndFilename` output-ownership trap. These contracts document present code rather than silently changing it.
+The maintained interface headers describe the ownership and side effects that a caller must understand before invoking a firmware routine. [Loader discovery](../src/core/boot_loaders.h) distinguishes menu population from execution, but the network discovery path may invoke an EFI child during scanning; treating every scan as passive would be incorrect. [Volume and directory interfaces](../src/core/boot_services.h) distinguish a recognised volume from an open firmware filesystem, document the directory iterator's short-lived entry buffers, and call out the existing `FindVolumeAndFilename` output-ownership trap. These contracts document present code rather than silently changing it.
 
-[Boot-variable compatibility declarations](../EfiLib/GenericBdsLib.h) distinguish parsing, controller connection and persistent firmware-variable mutation. [Device-path formatting](../EfiLib/DevicePath.c) reports diagnostic strings but has no independently bounded source length in its fallback walker. [The additional NTFS reader](../filesystems/fsw_ntfs.c) documents low-level on-disk offsets, MFT and index traversal and current validation limitations; it is not among the six default installed drivers.
+[Boot-variable compatibility declarations](../src/efi/GenericBdsLib.h) distinguish parsing, controller connection and persistent firmware-variable mutation. [Device-path formatting](../src/efi/DevicePath.c) reports diagnostic strings but has no independently bounded source length in its fallback walker. [The additional NTFS reader](../src/filesystems/fsw_ntfs.c) documents low-level on-disk offsets, MFT and index traversal and current validation limitations; it is not among the six default installed drivers.
 
 Comments are not proof of correctness. The implementation, tests, and precise tested revision are separate forms of evidence. A documented unchecked allocation or boundary condition is an unresolved engineering limitation until production behaviour and a targeted regression establish its disposition.

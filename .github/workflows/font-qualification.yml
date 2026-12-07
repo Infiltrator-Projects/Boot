@@ -4,13 +4,13 @@ on:
   push:
     branches: [main]
     paths:
-      - 'fonts/**'
-      - 'libeg/**'
-      - 'boot/main.c'
-      - 'boot/config.c'
-      - 'boot/menu.c'
-      - 'boot.conf-sample'
-      - 'boot-native-installer.run'
+      - 'resources/fonts/**'
+      - 'src/graphics/**'
+      - 'src/core/main.c'
+      - 'src/core/config.c'
+      - 'src/core/menu.c'
+      - 'packaging/boot.conf-sample'
+      - 'packaging/boot-native-installer.run'
       - 'packaging/**'
       - 'tests/validate-fonts.c'
       - 'tests/ovmf-fonts-smoke.sh'
@@ -38,24 +38,24 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(find fonts -maxdepth 1 -type f -name '*.ttf' | wc -l)" -eq 23
-          test "$(wc -l < fonts/SHA256SUMS)" -eq 23
-          (cd fonts && sha256sum -c SHA256SUMS)
+          test "$(find resources/fonts -maxdepth 1 -type f -name '*.ttf' | wc -l)" -eq 23
+          test "$(wc -l < resources/fonts/SHA256SUMS)" -eq 23
+          (cd resources/fonts && sha256sum -c SHA256SUMS)
           gcc -std=c99 -O2 -Wall -Wextra tests/validate-fonts.c -lm -o /tmp/boot-validate-fonts
-          /tmp/boot-validate-fonts fonts/*.ttf
+          /tmp/boot-validate-fonts resources/fonts/*.ttf
 
       - name: Compile the actual GNU-EFI firmware image
         shell: bash
         run: |
           set -euo pipefail
-          printf 'sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md\nboot,1,Infiltrator-Projects,boot,0.0.1,https://github.com/Infiltrator-Projects/Boot\n' > boot-sbat-release.csv
-          make BOOT_SBAT_CSV=boot-sbat-release.csv CFLAGS="-O2 -fno-strict-aliasing -fno-tree-loop-distribute-patterns -fno-stack-protector -fshort-wchar -Wall" gnuefi
-          file boot/boot_x64.efi | grep -F 'PE32+'
+          printf 'sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md\nboot,1,Infiltrator-Projects,boot,0.0.1,https://github.com/Infiltrator-Projects/Boot\n' > packaging/boot-sbat-release.csv
+          make BOOT_SBAT_CSV=packaging/boot-sbat-release.csv CFLAGS="-O2 -fno-strict-aliasing -fno-tree-loop-distribute-patterns -fno-stack-protector -fshort-wchar -Wall" gnuefi
+          file src/core/boot_x64.efi | grep -F 'PE32+'
 
       - name: Validate the bundled native JPEG wallpaper
         run: |
-          test -s themes/boot-luxury.jpg
-          file themes/boot-luxury.jpg | grep -F 'JPEG image data'
+          test -s resources/themes/boot-luxury.jpg
+          file resources/themes/boot-luxury.jpg | grep -F 'JPEG image data'
       - name: Boot the graphical font renderer under isolated UEFI firmware
         run: bash tests/ovmf-fonts-smoke.sh
 
@@ -64,6 +64,6 @@ jobs:
         run: |
           set -euo pipefail
           make clean
-          make BOOT_SBAT_CSV=boot-sbat-release.csv CFLAGS="-O2 -march=native -mtune=native -mgeneral-regs-only -fno-stack-protector -fshort-wchar -fno-strict-aliasing -fno-tree-loop-distribute-patterns -Wall" gnuefi
+          make BOOT_SBAT_CSV=packaging/boot-sbat-release.csv CFLAGS="-O2 -march=native -mtune=native -mgeneral-regs-only -fno-stack-protector -fshort-wchar -fno-strict-aliasing -fno-tree-loop-distribute-patterns -Wall" gnuefi
           bash packaging/build-release.sh "0.0.${GITHUB_RUN_NUMBER}" dist
           bash packaging/test-release.sh "0.0.${GITHUB_RUN_NUMBER}" dist

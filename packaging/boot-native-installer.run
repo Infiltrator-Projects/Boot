@@ -59,14 +59,14 @@ git -C "$source_dir" remote add origin "$SOURCE_URL"
 # packaged object ID and verify the detached HEAD before compiling so a newer
 # main cannot silently change what this installer builds.
 git -C "$source_dir" sparse-checkout init --cone
-git -C "$source_dir" sparse-checkout set boot EfiLib gzip libeg mok include icons fonts banners themes keys filesystems packaging
+git -C "$source_dir" sparse-checkout set src resources packaging
 git -C "$source_dir" -c protocol.version=2 fetch --quiet --depth 1 --filter=blob:none origin "$SOURCE_SHA"
 git -C "$source_dir" -c advice.detachedHead=false checkout --quiet --detach FETCH_HEAD
 [[ $(git -C "$source_dir" rev-parse HEAD) == "$SOURCE_SHA" ]] || {
     echo "BOOT source commit does not match the published installer" >&2; exit 1;
 }
 cd "$source_dir"
-[[ -f Makefile && -f Make.common && -f boot/main.c ]] || {
+[[ -f Makefile && -f src/Make.common && -f src/core/main.c ]] || {
     echo "Downloaded BOOT build source is incomplete" >&2; exit 1;
 }
 common_sha=225e640ebed5351b1481bfbeef1a6144ca5146e7
@@ -77,14 +77,26 @@ git -C "$work/Libraries" checkout --quiet --detach FETCH_HEAD
 [[ $(git -C "$work/Libraries" rev-parse HEAD) == "$common_sha" ]]
 [[ $(git hash-object "$work/Libraries/include/infiltratr/filesystem_module_v2.h") == 90730b68a53ecf6a6e304c789501f29c17c728c7 ]]
 echo "Building BOOT natively from source commit $SOURCE_SHA..."
-printf 'sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md\nboot,1,Infiltrator-Projects,boot,%s,https://github.com/Infiltrator-Projects/Boot\n' "$RELEASE_VERSION" > boot-sbat-release.csv
-make COMMON_V2_INCLUDE="$work/Libraries/include" BOOT_SBAT_CSV=boot-sbat-release.csv CFLAGS="-O2 -march=native -mtune=native -mgeneral-regs-only -fno-stack-protector -fshort-wchar -fno-strict-aliasing -fno-tree-loop-distribute-patterns -Wall -DBOOT_RELEASE_VERSION='L\"$RELEASE_VERSION\"'" gnuefi
-[[ -s boot/boot_x64.efi ]] || { echo "Native BOOT EFI build failed" >&2; exit 1; }
+printf 'sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md\nboot,1,Infiltrator-Projects,boot,%s,https://github.com/Infiltrator-Projects/Boot\n' "$RELEASE_VERSION" > packaging/boot-sbat-release.csv
+make COMMON_V2_INCLUDE="$work/Libraries/include" BOOT_SBAT_CSV=packaging/boot-sbat-release.csv CFLAGS="-O2 -march=native -mtune=native -mgeneral-regs-only -fno-stack-protector -fshort-wchar -fno-strict-aliasing -fno-tree-loop-distribute-patterns -Wall -DBOOT_RELEASE_VERSION='L\"$RELEASE_VERSION\"'" gnuefi
+[[ -s src/core/boot_x64.efi ]] || { echo "Native BOOT EFI build failed" >&2; exit 1; }
 for filesystem in ext2 ext4 reiserfs iso9660 hfs btrfs; do
-    [[ -s "drivers_x64/${filesystem}_x64.efi" ]] || { echo "Required EFI driver is missing: $filesystem" >&2; exit 1; }
+    [[ -s "src/drivers_x64/${filesystem}_x64.efi" ]] || { echo "Required EFI driver is missing: $filesystem" >&2; exit 1; }
 done
 echo "Running the native BOOT installation..."
 
+# Stage the verified build in the unchanged installer payload layout.
+mkdir -p "$work/install/boot" "$work/install/drivers_x64"
+install -m 0644 src/core/boot_x64.efi "$work/install/boot/boot_x64.efi"
+for filesystem in ext2 ext4 reiserfs iso9660 hfs btrfs; do
+    install -m 0644 "src/drivers_x64/${filesystem}_x64.efi" "$work/install/drivers_x64/"
+done
+for directory in icons fonts banners themes keys; do
+    cp -a "resources/$directory" "$work/install/"
+done
+install -m 0644 packaging/boot.conf-sample "$work/install/boot.conf-sample"
+install -m 0755 packaging/mountesp "$work/install/mountesp"
+source_dir="$work/install"
 export BOOT_INSTALL_SOURCE_DIR="$source_dir"
 # The native build has completed. The following installer uses explicit status
 # checks and its InstallationFailed flag. It receives the verified source

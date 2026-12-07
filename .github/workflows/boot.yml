@@ -41,8 +41,8 @@ jobs:
         run: |
           set -euo pipefail
           version="0.1.${GITHUB_RUN_NUMBER}"
-          printf 'sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md\nboot,1,Infiltrator-Projects,boot,%s,https://github.com/Infiltrator-Projects/Boot\n' "$version" > boot-sbat-release.csv
-          make COMMON_V2_INCLUDE="$COMMON_V2_INCLUDE" BOOT_SBAT_CSV=boot-sbat-release.csv CFLAGS="-O2 -fno-strict-aliasing -fno-tree-loop-distribute-patterns -fno-stack-protector -fshort-wchar -Wall -DBOOT_RELEASE_VERSION='L\"$version\"'" gnuefi
+          printf 'sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md\nboot,1,Infiltrator-Projects,boot,%s,https://github.com/Infiltrator-Projects/Boot\n' "$version" > packaging/boot-sbat-release.csv
+          make COMMON_V2_INCLUDE="$COMMON_V2_INCLUDE" BOOT_SBAT_CSV=packaging/boot-sbat-release.csv CFLAGS="-O2 -fno-strict-aliasing -fno-tree-loop-distribute-patterns -fno-stack-protector -fshort-wchar -Wall -DBOOT_RELEASE_VERSION='L\"$version\"'" gnuefi
 
       - name: Package .run and .deb
         shell: bash
@@ -62,7 +62,7 @@ jobs:
           BOOT AMD64 build with original EFI filesystem driver support restored.
           Direct Linux Mint boot still requires real hardware validation.
 
-          - Native .run: single source file boot-native-installer.run, containing
+          - Native .run: single source file packaging/boot-native-installer.run, containing
             the complete build and existing native installation flow.
             It downloads pinned BOOT sources, compiles with GNU-EFI CPU-native
             settings, and installs under /EFI/InfiltratorOS/BOOT only.

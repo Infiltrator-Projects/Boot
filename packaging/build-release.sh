@@ -20,24 +20,24 @@ if [[ "$(uname -m)" != "x86_64" ]]; then
     echo "This release profile builds AMD64 packages only" >&2
     exit 2
 fi
-test -s boot/boot_x64.efi || { echo "Missing compiled boot/boot_x64.efi" >&2; exit 1; }
+test -s src/core/boot_x64.efi || { echo "Missing compiled src/core/boot_x64.efi" >&2; exit 1; }
 command -v dpkg-deb >/dev/null || { echo "dpkg-deb is required" >&2; exit 1; }
 command -v git >/dev/null || { echo "git is required to pin the exact source revision" >&2; exit 1; }
 
-test -s themes/boot-luxury.png || { echo "Missing native BOOT PNG wallpaper" >&2; exit 1; }
+test -s resources/themes/boot-luxury.png || { echo "Missing native BOOT PNG wallpaper" >&2; exit 1; }
 # The default logo is an editable PNG theme asset, not a frozen binary.
 # Validate its RGBA format rather than rejecting legitimate artwork repairs.
-test -s themes/boot-logo.png || { echo "Missing BOOT logo PNG" >&2; exit 1; }
-[[ "$(file --mime-type -b themes/boot-logo.png)" == "image/png" ]] || {
+test -s resources/themes/boot-logo.png || { echo "Missing BOOT logo PNG" >&2; exit 1; }
+[[ "$(file --mime-type -b resources/themes/boot-logo.png)" == "image/png" ]] || {
     echo "BOOT default logo must be a PNG" >&2
     exit 1
 }
-[[ $(od -An -tu1 -j25 -N1 themes/boot-logo.png | tr -d "[:space:]") == 6 ]] || {
+[[ $(od -An -tu1 -j25 -N1 resources/themes/boot-logo.png | tr -d "[:space:]") == 6 ]] || {
     echo "BOOT default logo must be RGBA PNG (not an opaque rectangular image)" >&2
     exit 1
 }
 for asset in boot-logo.png boot-mark.png boot-underline.png; do
-    test -s "themes/$asset" || { echo "Missing BOOT native PNG theme: $asset" >&2; exit 1; }
+    test -s "resources/themes/$asset" || { echo "Missing BOOT native PNG theme: $asset" >&2; exit 1; }
 done
 mkdir -p "$out"
 out="$(cd "$out" && pwd)"
@@ -46,21 +46,21 @@ trap 'rm -rf "$work"' EXIT
 payload="$work/payload"
 root="$payload/usr/share/infiltrator-boot"
 mkdir -p "$root/boot" "$root/docs"
-install -m 0644 boot/boot_x64.efi "$root/boot/boot_x64.efi"
+install -m 0644 src/core/boot_x64.efi "$root/boot/boot_x64.efi"
 mkdir -p "$root/boot/drivers_x64"
 for filesystem in ext2 ext4 reiserfs iso9660 hfs btrfs; do
-    driver="drivers_x64/${filesystem}_x64.efi"
+    driver="src/drivers_x64/${filesystem}_x64.efi"
     test -s "$driver" || { echo "Missing EFI filesystem driver $driver" >&2; exit 1; }
     install -m 0644 "$driver" "$root/boot/drivers_x64/"
 done
-fontcount=$(find fonts -maxdepth 1 -type f -name '*.ttf' | wc -l)
+fontcount=$(find resources/fonts -maxdepth 1 -type f -name '*.ttf' | wc -l)
 [[ "$fontcount" -eq 23 ]] || { echo "BOOT requires exactly 23 MB/Daimler TrueType fonts (found $fontcount)" >&2; exit 1; }
-[[ $(wc -l < fonts/SHA256SUMS) -eq 23 ]] || { echo "Invalid 23-font checksum manifest" >&2; exit 1; }
-( cd fonts && sha256sum -c SHA256SUMS >/dev/null ) || { echo "MB/Daimler font checksum verification failed" >&2; exit 1; }
+[[ $(wc -l < resources/fonts/SHA256SUMS) -eq 23 ]] || { echo "Invalid 23-font checksum manifest" >&2; exit 1; }
+( cd resources/fonts && sha256sum -c SHA256SUMS >/dev/null ) || { echo "MB/Daimler font checksum verification failed" >&2; exit 1; }
 for directory in icons fonts banners themes keys; do
-    if [[ -d "$directory" ]]; then cp -a "$directory" "$root/boot/"; fi
+    if [[ -d "resources/$directory" ]]; then cp -a "resources/$directory" "$root/boot/"; fi
 done
-install -m 0644 boot.conf-sample "$root/boot/boot.conf-sample"
+install -m 0644 packaging/boot.conf-sample "$root/boot/boot.conf-sample"
 
 # Ship the maintained technical Markdown, not the deleted legacy .txt files.
 # Repository-relative links to C sources remain online-source references;
@@ -71,7 +71,7 @@ for document in docs/*.md; do
     install -m 0644 "$document" "$root/docs/"
 done
 for script in boot-sb-healthcheck mountesp; do
-    if [[ -f "$script" ]]; then install -m 0755 "$script" "$root/$script"; fi
+    if [[ -f "packaging/$script" ]]; then install -m 0755 "packaging/$script" "$root/$script"; fi
 done
 package="$work/debian-package"
 mkdir -p "$package/DEBIAN"
@@ -113,14 +113,14 @@ dpkg-deb --root-owner-group --build "$package" "$deb"
 # describes the bytes of the two finished downloads.
 source_sha=$(git rev-parse --verify HEAD)
 [[ "$source_sha" =~ ^[a-f0-9]{40}$ ]] || { echo "Cannot pin BOOT source commit" >&2; exit 1; }
-test -s boot-native-installer.run || { echo "Missing native RUN source" >&2; exit 1; }
-bash -n boot-native-installer.run
-git diff --quiet HEAD -- boot-native-installer.run || {
+test -s packaging/boot-native-installer.run || { echo "Missing native RUN source" >&2; exit 1; }
+bash -n packaging/boot-native-installer.run
+git diff --quiet HEAD -- packaging/boot-native-installer.run || {
     echo "Native RUN source has uncommitted changes; refusing mixed release" >&2
     exit 1
 }
 run="$out/boot-$version-native-installer.run"
-cp boot-native-installer.run "$run"
+cp packaging/boot-native-installer.run "$run"
 sed -i "s/__BOOT_SOURCE_COMMIT__/$source_sha/g; s/__BOOT_RELEASE_VERSION__/$version/g" "$run"
 chmod 0755 "$run"
 

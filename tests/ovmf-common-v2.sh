@@ -7,7 +7,7 @@ export LC_ALL=C
 cd "$(dirname "$0")/.."
 ext4=${EXT4_FIRMWARE:?real EXT4 firmware module}
 ntfs=${NTFS_FIRMWARE:?real NTFS firmware module}
-test -s boot/boot_x64.efi
+test -s src/core/boot_x64.efi
 kernel=${BOOT_V2_TEST_KERNEL:-}
 overlap=${BOOT_V2_TEST_OVERLAP:-}
 native_ext4=${BOOT_V2_TEST_NATIVE_EXT4:-0}
@@ -37,7 +37,7 @@ build_efi(){
 }
 build_efi provision
 build_efi child
-cc -std=c11 -Wall -Wextra -Werror tests/common_v2_esl.c boot/common_v2_elf.c -o "$work/esl"
+cc -std=c11 -Wall -Wextra -Werror tests/common_v2_esl.c src/core/common_v2_elf.c -o "$work/esl"
 openssl req -new -x509 -newkey rsa:2048 -sha256 -nodes -days 2 \
     -subj '/CN=Disposable BOOT Common V2 qualification/' -keyout "$work/key.pem" -out "$work/cert.pem"
 owner=d822c2b1-26aa-44a4-9b47-409ca837118f
@@ -64,8 +64,8 @@ sign(){
 }
 sign "$work/provision.efi" "$work/launcher-signed.efi"
 sign "$work/child.efi" "$work/v2child.efi"
-sign boot/boot_x64.efi "$work/BOOTX64.EFI"
-sign drivers_x64/ext4_x64.efi "$work/ext4_x64.efi"
+sign src/core/boot_x64.efi "$work/BOOTX64.EFI"
+sign src/drivers_x64/ext4_x64.efi "$work/ext4_x64.efi"
 esp="$work/esp.img";disk="$work/disk.img"
 truncate -s 64M "$esp";mkfs.fat -F32 "$esp"
 mmd -i "$esp" ::/EFI ::/EFI/BOOT ::/EFI/InfiltratorOS ::/EFI/InfiltratorOS/BOOT ::/EFI/InfiltratorOS/BOOT/drivers_x64

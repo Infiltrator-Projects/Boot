@@ -193,7 +193,7 @@ VOID EraseUint32List(UINT32_LIST **TheList);
 #else
 #include "../include/tiano_includes.h"
 #endif
-#include "../EfiLib/GenericBdsLib.h"
+#include "../efi/GenericBdsLib.h"
 
 typedef struct _string_list {
     CHAR16               *Value;

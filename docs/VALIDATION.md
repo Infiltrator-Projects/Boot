@@ -28,7 +28,7 @@ The subsequent comment-only source revisions do not themselves supply additional
 
 ### Native build
 
-The top-level `Makefile` calls the required GNU-EFI library, BOOT executable and filesystem driver targets. The CI build verifies `boot/boot_x64.efi` and each of `ext2`, `ext4`, `reiserfs`, `iso9660`, `hfs` and `btrfs` in `drivers_x64/`. The manual regression workflow also exercises a CPU-native flag configuration in a disposable build environment. A successful compile provides **binary-format and link evidence**, not a runtime filesystem read proof.
+The top-level `Makefile` calls the required GNU-EFI library, BOOT executable and filesystem driver targets. The CI build verifies `src/core/boot_x64.efi` and each of `ext2`, `ext4`, `reiserfs`, `iso9660`, `hfs` and `btrfs` in `drivers_x64/`. The manual regression workflow also exercises a CPU-native flag configuration in a disposable build environment. A successful compile provides **binary-format and link evidence**, not a runtime filesystem read proof.
 
 ### Release integrity
 
@@ -56,11 +56,11 @@ The fixture places BOOT and a gzip-compressed copy of `btrfs_x64.efi` on a FAT32
 
 ### Hosted FSW parser compilation
 
-The test-only `filesystems/test/Makefile` builds `lsroot` and `lslr` from the same selected FSW backend (`ext2` by default). Its former XFS default and invalid dot-prefixed object reference were unbuildable because that backend source is absent. Run `make -C filesystems/test clean all` to check hosted compilation. Use `make -C filesystems/test clean all DRIVERNAME=ext4` to rebuild against EXT4. These programs require explicit disk-image fixtures for functional read testing; neither compilation nor printing directory entries demonstrates EFI firmware or Common V2 compatibility. The POSIX adapter must also release each directory dnode and close the image descriptor on both success and failure paths.
+The test-only `src/filesystems/test/Makefile` builds `lsroot` and `lslr` from the same selected FSW backend (`ext2` by default). Its former XFS default and invalid dot-prefixed object reference were unbuildable because that backend source is absent. Run `make -C src/filesystems/test clean all` to check hosted compilation. Use `make -C src/filesystems/test clean all DRIVERNAME=ext4` to rebuild against EXT4. These programs require explicit disk-image fixtures for functional read testing; neither compilation nor printing directory entries demonstrates EFI firmware or Common V2 compatibility. The POSIX adapter must also release each directory dnode and close the image descriptor on both success and failure paths.
 
 ## Configuration regression contract
 
-`boot.conf-sample` defines BOOT's current selection policy:
+`packaging/boot.conf-sample` defines BOOT's current selection policy:
 
 ```ini
 dont_scan_files +,grubx64.efi,EFI/BOOT/bootx64.efi
@@ -136,12 +136,12 @@ This documentation correction is **not** an execution of the regressions below. 
 
 | Source boundary | Reproduction needed | Acceptance condition |
 | --- | --- | --- |
-| `filesystems/fsw_efi.c:fsw_efi_read_block` | Exercise zero/oversized physical block geometry, near-`UINT64_MAX` block indices, last-sector partial read-ahead, wide-read failure and media/cache transitions | No wrapped byte offsets, out-of-window copy, stale cache data, or success after firmware I/O failure |
-| `boot/scan.c:DuplicatesFallback` | Stub `EFI_FILE_INFO` allocation failure, very large reported files, one or both short reads, and changing file contents | No null dereference, out-of-bounds comparison or false positive equality; failures must not masquerade as proven identity |
-| `boot/launch_efi.c:StartEFIImage` | Probe zero, truncated, malformed and expansion-heavy gzip inputs; LoadImage/StartImage authentication and failure paths; driver-versus-application unload | Decoded length never exceeds allocated capacity; child options remain live for the image handoff; handles and buffers are reclaimed according to image type and failure path |
-| `boot/install.c:SetBootDefault` | BootOrder empty/odd-length, duplicate first element, selected entry absent, denied SetVariable and allocation failure | Invalid records do not write firmware; unique existing first entry avoids a rewrite; failures are reported and temporary buffers released |
-| `boot/config.c:ReadFile` and `ReadLine` | File larger than `UINTN_MAX`, truncated successful read, UTF-8 multi-byte text and malformed UTF-16LE | No silent allocation truncation; tested distinction between advertised and consumed length; encoding limitations explicitly reported |
-| `boot/driver_support.c:ScanDriverDir` | EFI candidate fails `LoadImage`, malformed PE image, denied Secure Boot image and a directory containing no usable drivers | Candidate count is not treated as successful filesystem driver binding; a readable post-scan volume is demonstrated separately |
+| `src/filesystems/fsw_efi.c:fsw_efi_read_block` | Exercise zero/oversized physical block geometry, near-`UINT64_MAX` block indices, last-sector partial read-ahead, wide-read failure and media/cache transitions | No wrapped byte offsets, out-of-window copy, stale cache data, or success after firmware I/O failure |
+| `src/core/scan.c:DuplicatesFallback` | Stub `EFI_FILE_INFO` allocation failure, very large reported files, one or both short reads, and changing file contents | No null dereference, out-of-bounds comparison or false positive equality; failures must not masquerade as proven identity |
+| `src/core/launch_efi.c:StartEFIImage` | Probe zero, truncated, malformed and expansion-heavy gzip inputs; LoadImage/StartImage authentication and failure paths; driver-versus-application unload | Decoded length never exceeds allocated capacity; child options remain live for the image handoff; handles and buffers are reclaimed according to image type and failure path |
+| `src/core/install.c:SetBootDefault` | BootOrder empty/odd-length, duplicate first element, selected entry absent, denied SetVariable and allocation failure | Invalid records do not write firmware; unique existing first entry avoids a rewrite; failures are reported and temporary buffers released |
+| `src/core/config.c:ReadFile` and `ReadLine` | File larger than `UINTN_MAX`, truncated successful read, UTF-8 multi-byte text and malformed UTF-16LE | No silent allocation truncation; tested distinction between advertised and consumed length; encoding limitations explicitly reported |
+| `src/core/driver_support.c:ScanDriverDir` | EFI candidate fails `LoadImage`, malformed PE image, denied Secure Boot image and a directory containing no usable drivers | Candidate count is not treated as successful filesystem driver binding; a readable post-scan volume is demonstrated separately |
 
 Review requirements for the **remaining** code are independent of these cases: document firmware-owned versus project-owned allocations, input units and widths, integer overflow assumptions, stable-versus-borrowed pointers, protocol-open/close balance and whether an error code distinguishes absent input from an I/O failure. High comment density alone is not acceptance evidence. A complete postgraduate-level certification would require this examination across every relevant active source file plus executed tests of nontrivial contracts.
 
@@ -164,11 +164,11 @@ verification obligations derived from observed control flow:
 
 | Source | Observable issue or contract | Missing executable proof |
 | --- | --- | --- |
-| `boot/launch_efi.c:IsValidLoader` | Early return after probe-buffer allocation on missing arguments or failed file open | Allocation-count/leak assertion for each early exit |
-| `boot/launch_efi.c:IsValidLoader` | PE offset examined before establishing full read length | Short-read and malformed-offset tests with initialisation checking |
-| `boot/install.c:FindBootOrderEntries` | Malformed records are skipped; allocation failure can return a valid prefix | EFI-variable fixture matrix distinguishing partial result from complete enumeration |
-| `boot/install.c:DeleteInvalidBootEntries` | BootOrder rewrite follows inspection of entries; failures other than NOT_FOUND abort | Fault injection before and after individual Boot#### reads, plus post-write state inspection |
-| `filesystems/fsw_efi.c:fsw_efi_DriverBinding_Start/Stop` | Claimed protocol and mount resources have different teardown obligations | EFI protocol-mock failure injection at mount, interface install, uninstall and close |
+| `src/core/launch_efi.c:IsValidLoader` | Early return after probe-buffer allocation on missing arguments or failed file open | Allocation-count/leak assertion for each early exit |
+| `src/core/launch_efi.c:IsValidLoader` | PE offset examined before establishing full read length | Short-read and malformed-offset tests with initialisation checking |
+| `src/core/install.c:FindBootOrderEntries` | Malformed records are skipped; allocation failure can return a valid prefix | EFI-variable fixture matrix distinguishing partial result from complete enumeration |
+| `src/core/install.c:DeleteInvalidBootEntries` | BootOrder rewrite follows inspection of entries; failures other than NOT_FOUND abort | Fault injection before and after individual Boot#### reads, plus post-write state inspection |
+| `src/filesystems/fsw_efi.c:fsw_efi_DriverBinding_Start/Stop` | Claimed protocol and mount resources have different teardown obligations | EFI protocol-mock failure injection at mount, interface install, uninstall and close |
 
 A comment-only revision does not resolve these implementation risks.
 Source-level explanations provide a reviewable contract; passing a build or
@@ -185,19 +185,19 @@ The table distinguishes *existing fixture coverage* from *missing tests*. It doe
 | Duplicate and ambiguous firmware entries | `tests/nvram-safety.sh`, workflow repeat-install checks, source-isolated `tests/host-bootorder-regressions.sh` | Physical firmware variable-write failure and partial-update recovery across different OEMs |
 | Hosted FSW adapter resources | The test-only POSIX adapter closes its image descriptor on unmount or mount failure, releases directory dnodes and checks host `dirent` name capacity | Fault-injected allocation, malformed directory names and repeated mount/iteration leak checks |
 | Pointer enumeration and screen allocation failure | Pointer protocol and handle arrays now compact together; missing protocol-array allocations disable that category; freed cursor images are nulled and the console header tolerates failed blank-row allocation | Firmware protocol mock with failed opens, pool-failure injection, repeated cleanup, and text-only boot under allocation pressure |
-| Loader option substitution and textual GUID validation | `boot/mystrings.c` now assembles replacements transactionally, frees the old pool allocation only after success, checks output-size arithmetic and rejects non-hex GUID characters | EFI-hosted unit tests for replacement, escaped percent tokens, simulated pool allocation failure and malformed GUID strings |
+| Loader option substitution and textual GUID validation | `src/core/mystrings.c` now assembles replacements transactionally, frees the old pool allocation only after success, checks output-size arithmetic and rejects non-hex GUID characters | EFI-hosted unit tests for replacement, escaped percent tokens, simulated pool allocation failure and malformed GUID strings |
 | FSW mount on untrusted disk images | EXT2 geometry checks and EFI mount allocation checks are implemented | Fault-injected zero inode-group counts, allocation failures and truncated metadata to confirm the new rejection paths |
 | Boot-signature scan bounds | `tests/host-source-regressions.sh` compiles FindMem and checks oversized, final-offset and empty needles | Real-device legacy detection |
 | Btrfs memory ownership and capacity | `tests/host-source-regressions.sh` compiles production cleanup/stat routines against mock volumes | Actual Btrfs disk images and firmware allocator faults |
 | Graphics allocation failure | The alpha compositor now returns without drawing when its image allocation fails | EFI fault-injection and graphical display replay |
-| FSW large-file reads | `filesystems/fsw_core.c` now preserves its full 64-bit stream position | Read at offsets below and above 4 GiB against independently generated reference bytes |
-| EFI directory buffer negotiation | `filesystems/fsw_efi.c` now restores the cursor on conversion error | An `EFI_BUFFER_TOO_SMALL` retry must return the same entry rather than skipping one |
+| FSW large-file reads | `src/filesystems/fsw_core.c` now preserves its full 64-bit stream position | Read at offsets below and above 4 GiB against independently generated reference bytes |
+| EFI directory buffer negotiation | `src/filesystems/fsw_efi.c` now restores the cursor on conversion error | An `EFI_BUFFER_TOO_SMALL` retry must return the same entry rather than skipping one |
 | EXT4 dirty filesystem | RECOVER is accepted by the current feature mask | Explicit tests of recovery-required images, plus a declared refusal or a validated read-only consistency policy |
 | OS menu and direct Linux boot | `tests/ovmf-smoke.sh` observes driver loading and main-menu entry | Multi-volume discovery, duplicate suppression, direct kernel/initrd arguments and successful OS userspace on actual hardware |
 | Decoder and filesystem metadata bounds | Btrfs UUID registration reports allocation failure; NTFS attribute-name/index-entry spans and ISO SP marker bounds now have source guards | Malformed disk-image tests for NTFS attribute chains, compressed data, ISO continuation areas and EFI path decoding; injected Btrfs pool failure |
 | Device-path text formatting | MyCatPrint uses transactional allocation and consistent CHAR16 length units; empty paths obtain a terminated string | Fault-injected allocation, oversized append and malformed node lengths. No trusted total byte length is available for the fallback DevicePathToStr walker |
 | Network discovery and multi-volume tools | A network-volume allocation check is implemented | Verify launch failures, iPXE exit data, pool-failure handling and same-directory discovery on distinct volumes |
-| Controller reconnect topology | `boot/driver_support.c` now requests the selected controller's index from its own handle snapshot | Synthetic databases with differing enumeration counts and orders to verify correct classification and stale-handle skipping |
+| Controller reconnect topology | `src/core/driver_support.c` now requests the selected controller's index from its own handle snapshot | Synthetic databases with differing enumeration counts and orders to verify correct classification and stale-handle skipping |
 | Secure Boot signing and key maintenance | Installer and healthcheck contain key generation, signing and enrollment operations | Fixture-driven status, passphrase, error and re-enrollment cases; firmware/shim validation on representative physical trust configurations |
 | Common V2 filesystem ABI | Development run 45981675307 at `70ac98f3`: ABI, freestanding mapping, trust, representative real reads and signed boot tests passed | Repeat exact-revision tests; expand provider-specific, physical firmware and production InfiltratorFS 0.20 coverage |
 | Firmware menu boot-order mutation | Source-isolated `tests/host-bootorder-regressions.sh` checks unique-first no-op, duplicate cleanup, promotion, missing options, malformed variables and read/write failures | Real UEFI menu interactions, OOM injection into temporary menu allocations, NVRAM fault injection and partial-update recovery on physical firmware |
@@ -228,12 +228,12 @@ compiler, ABI, or firmware execution test.
 
 | Source | Precisely documented boundary | Required executable counterexample or acceptance evidence |
 | --- | --- | --- |
-| `filesystems/fsw_ntfs.c:test_idxbmp` | One-based block is decremented; `block > bmpsz` allows a byte index equal to byte length | Bitmap with zero, first, last valid and first invalid block; guard-page/ASan execution against short bitmap |
-| `filesystems/fsw_ext2.c` | File logical indexes and disk physical blocks differ across each indirection level | Reference images that cross direct/single/double/triple-indirect boundaries, include malformed pointers, and compare extracted bytes |
-| `filesystems/fsw_ext4.c` | Extent-leaf/index geometry is untrusted; RECOVER acceptance does not replay journal | Depth/length and out-of-range extent fixtures plus a recovery-required volume policy test |
-| `filesystems/fsw_btrfs.c` | Extent cache key spans tree, inode and range; chunk translation and decompression have separate lifetimes | Two subvolumes with equal inode number, compressed/uncompressed extents, malformed lengths and missing/RAID devices |
-| `boot/scan.c:FindTool` | Directory-name deduplication crosses volume iterations without volume identity | Two distinct readable volumes containing the same tool directory; both eligible tools must be considered |
-| `boot/config.c:GetFirstOptionsFromFile` | `BOOT_FILE` wrapper is freed without a visible release of its `Buffer` allocation | Instrument allocation/free accounting over present, missing, empty and malformed option files |
+| `src/filesystems/fsw_ntfs.c:test_idxbmp` | One-based block is decremented; `block > bmpsz` allows a byte index equal to byte length | Bitmap with zero, first, last valid and first invalid block; guard-page/ASan execution against short bitmap |
+| `src/filesystems/fsw_ext2.c` | File logical indexes and disk physical blocks differ across each indirection level | Reference images that cross direct/single/double/triple-indirect boundaries, include malformed pointers, and compare extracted bytes |
+| `src/filesystems/fsw_ext4.c` | Extent-leaf/index geometry is untrusted; RECOVER acceptance does not replay journal | Depth/length and out-of-range extent fixtures plus a recovery-required volume policy test |
+| `src/filesystems/fsw_btrfs.c` | Extent cache key spans tree, inode and range; chunk translation and decompression have separate lifetimes | Two subvolumes with equal inode number, compressed/uncompressed extents, malformed lengths and missing/RAID devices |
+| `src/core/scan.c:FindTool` | Directory-name deduplication crosses volume iterations without volume identity | Two distinct readable volumes containing the same tool directory; both eligible tools must be considered |
+| `src/core/config.c:GetFirstOptionsFromFile` | `BOOT_FILE` wrapper is freed without a visible release of its `Buffer` allocation | Instrument allocation/free accounting over present, missing, empty and malformed option files |
 
 A known source defect is not an acceptable test result merely because a comment
 describes it. The checks in the final column remain **unexecuted requirements** in
@@ -258,42 +258,42 @@ because they are derived/vendor-owned implementation data.
 
 | File changed | Contract clarified | Evidence boundary |
 | --- | --- | --- |
-| `boot/apple.c` | CSR read/display/write boundaries | Comment-only change; runtime regression not executed |
-| `boot/gpt.c` | CRC versus trust; cache and copied partition lifetime | Comment-only change; runtime regression not executed |
-| `boot/launch_legacy.c` | EBR offset origins and CSM-dependent launch | Comment-only change; runtime regression not executed |
-| `boot/log.c` | Persistent logging side effects | Comment-only change; runtime regression not executed |
-| `boot/pointer.c` | Pointer, cursor snapshot and redraw lifetimes | Comment-only change; runtime regression not executed |
-| `boot/line_edit.c` | Cursor versus viewport coordinate contract | Comment-only change; runtime regression not executed |
-| `boot/crc32.c` | CRC convention versus authenticity | Comment-only change; runtime regression not executed |
-| `boot/icns.c` | Shared icon-cache ownership | Comment-only change; runtime regression not executed |
-| `boot/linux.c` | Kernel/initrd/options selection versus OS startup | Comment-only change; runtime regression not executed |
-| `boot/main.c` | Scan invalidation and returning EFI image lifecycle | Comment-only change; runtime regression not executed |
-| `boot/launch_efi.c` | LoadImage/StartImage/trust-stage separation | Comment-only change; runtime regression not executed |
-| `boot/driver_support.c` | Driver filename count versus successful mount | Comment-only change; runtime regression not executed |
-| `boot/menu.c` | Selection inventory validity and render-only state | Comment-only change; runtime regression not executed |
-| `boot/screen.c` | Scratch surface, mode and console dimension lifetimes | Comment-only change; runtime regression not executed |
-| `boot/lib.c` | Firmware borrowed handles versus owned pool allocations | Comment-only change; runtime regression not executed |
-| `boot/mystrings.c` | ASCII-like folding and string allocation identity | Comment-only change; runtime regression not executed |
-| `filesystems/fsw_core.c` | Physical/logical units and stream/cache independence | Comment-only change; runtime regression not executed |
-| `filesystems/fsw_efi.c` | EFI-to-FSW status mismatch and cache range limits | Comment-only change; runtime regression not executed |
-| `filesystems/fsw_hfs.c` | B-tree node/record bounds and name storage | Comment-only change; runtime regression not executed |
-| `filesystems/fsw_iso9660.c` | SUSP/Rock Ridge continuation bounds | Comment-only change; runtime regression not executed |
-| `filesystems/fsw_reiserfs.c` | Key versus item bounds and read-only traversal | Comment-only change; runtime regression not executed |
-| `EfiLib/BdsConnect.c` | Handle snapshot invalidation on driver dispatch | Comment-only change; runtime regression not executed |
-| `EfiLib/BdsHelper.c` | BBS firmware-dependent execution | Comment-only change; runtime regression not executed |
-| `EfiLib/BdsTianoCore.c` | UEFI in/out byte lengths and ABI compatibility | Comment-only change; runtime regression not executed |
-| `libeg/image.c` | Deep/shallow image data ownership | Comment-only change; runtime regression not executed |
-| `libeg/screen.c` | GOP mode changes versus discovered menu state | Comment-only change; runtime regression not executed |
-| `libeg/ttf.c` | Package checksums versus runtime table checks/rasterisation | Comment-only change; runtime regression not executed |
-| `libeg/load_bmp.c` | BMP stride/origin/length distinction | Comment-only change; runtime regression not executed |
-| `libeg/load_icns.c` | RLE input and output bounds | Comment-only change; runtime regression not executed |
-| `mok/security_policy.c` | Independent Security/Security2 hook restoration | Comment-only change; runtime regression not executed |
-| `mok/simple_file.c` | EFI file handle versus read buffer ownership | Comment-only change; runtime regression not executed |
-| `gzip/decompress_inflate.c` | Gzip recognition/decompression/load distinction | Comment-only change; runtime regression not executed |
-| `EfiLib/BmLib.c` | Nontransactional realloc and lost allocation distinction | Comment-only change; runtime regression not executed |
-| `EfiLib/legacy.c` | BBS snapshot index and firmware variable mutation | Comment-only change; runtime regression not executed |
-| `filesystems/fsw_btrfs.c` | Inode body size, LZO page bounds and compression dispatch index assumptions | Comment-only change; malformed-image regression not executed |
-| `filesystems/fsw_ntfs.c` | Runlist offsets, MFT-map partial completion and child-name buffer bounds | Comment-only change; malformed-image regression not executed |
+| `src/core/apple.c` | CSR read/display/write boundaries | Comment-only change; runtime regression not executed |
+| `src/core/gpt.c` | CRC versus trust; cache and copied partition lifetime | Comment-only change; runtime regression not executed |
+| `src/core/launch_legacy.c` | EBR offset origins and CSM-dependent launch | Comment-only change; runtime regression not executed |
+| `src/core/log.c` | Persistent logging side effects | Comment-only change; runtime regression not executed |
+| `src/core/pointer.c` | Pointer, cursor snapshot and redraw lifetimes | Comment-only change; runtime regression not executed |
+| `src/core/line_edit.c` | Cursor versus viewport coordinate contract | Comment-only change; runtime regression not executed |
+| `src/core/crc32.c` | CRC convention versus authenticity | Comment-only change; runtime regression not executed |
+| `src/core/icns.c` | Shared icon-cache ownership | Comment-only change; runtime regression not executed |
+| `src/core/linux.c` | Kernel/initrd/options selection versus OS startup | Comment-only change; runtime regression not executed |
+| `src/core/main.c` | Scan invalidation and returning EFI image lifecycle | Comment-only change; runtime regression not executed |
+| `src/core/launch_efi.c` | LoadImage/StartImage/trust-stage separation | Comment-only change; runtime regression not executed |
+| `src/core/driver_support.c` | Driver filename count versus successful mount | Comment-only change; runtime regression not executed |
+| `src/core/menu.c` | Selection inventory validity and render-only state | Comment-only change; runtime regression not executed |
+| `src/core/screen.c` | Scratch surface, mode and console dimension lifetimes | Comment-only change; runtime regression not executed |
+| `src/core/lib.c` | Firmware borrowed handles versus owned pool allocations | Comment-only change; runtime regression not executed |
+| `src/core/mystrings.c` | ASCII-like folding and string allocation identity | Comment-only change; runtime regression not executed |
+| `src/filesystems/fsw_core.c` | Physical/logical units and stream/cache independence | Comment-only change; runtime regression not executed |
+| `src/filesystems/fsw_efi.c` | EFI-to-FSW status mismatch and cache range limits | Comment-only change; runtime regression not executed |
+| `src/filesystems/fsw_hfs.c` | B-tree node/record bounds and name storage | Comment-only change; runtime regression not executed |
+| `src/filesystems/fsw_iso9660.c` | SUSP/Rock Ridge continuation bounds | Comment-only change; runtime regression not executed |
+| `src/filesystems/fsw_reiserfs.c` | Key versus item bounds and read-only traversal | Comment-only change; runtime regression not executed |
+| `src/efi/BdsConnect.c` | Handle snapshot invalidation on driver dispatch | Comment-only change; runtime regression not executed |
+| `src/efi/BdsHelper.c` | BBS firmware-dependent execution | Comment-only change; runtime regression not executed |
+| `src/efi/BdsTianoCore.c` | UEFI in/out byte lengths and ABI compatibility | Comment-only change; runtime regression not executed |
+| `src/graphics/image.c` | Deep/shallow image data ownership | Comment-only change; runtime regression not executed |
+| `src/graphics/screen.c` | GOP mode changes versus discovered menu state | Comment-only change; runtime regression not executed |
+| `src/graphics/ttf.c` | Package checksums versus runtime table checks/rasterisation | Comment-only change; runtime regression not executed |
+| `src/graphics/load_bmp.c` | BMP stride/origin/length distinction | Comment-only change; runtime regression not executed |
+| `src/graphics/load_icns.c` | RLE input and output bounds | Comment-only change; runtime regression not executed |
+| `src/security/security_policy.c` | Independent Security/Security2 hook restoration | Comment-only change; runtime regression not executed |
+| `src/security/simple_file.c` | EFI file handle versus read buffer ownership | Comment-only change; runtime regression not executed |
+| `src/compression/decompress_inflate.c` | Gzip recognition/decompression/load distinction | Comment-only change; runtime regression not executed |
+| `src/efi/BmLib.c` | Nontransactional realloc and lost allocation distinction | Comment-only change; runtime regression not executed |
+| `src/efi/legacy.c` | BBS snapshot index and firmware variable mutation | Comment-only change; runtime regression not executed |
+| `src/filesystems/fsw_btrfs.c` | Inode body size, LZO page bounds and compression dispatch index assumptions | Comment-only change; malformed-image regression not executed |
+| `src/filesystems/fsw_ntfs.c` | Runlist offsets, MFT-map partial completion and child-name buffer bounds | Comment-only change; malformed-image regression not executed |
 
 The source changes above were individually compared with their fetched
 pre-edit text after removing C block comments and whitespace. That check
@@ -302,7 +302,7 @@ equivalence check, **not** a GNU-EFI build, binary comparison, EFI protocol
 exercise, malformed-image fuzz test or physical firmware validation.
 
 The accompanying `docs/ARCHITECTURE.md` change corrects a stale reference
-to nonexistent `libeg/text.c` (the actual renderer is `libeg/ttf.c`) and
+to nonexistent `src/graphics/text.c` (the actual renderer is `src/graphics/ttf.c`) and
 separates package-time checksums, runtime TrueType table checks, offscreen
 glyph probes and physical display fidelity. Markdown relative-file links in
 the maintained documentation were checked against the repository tree;
@@ -332,16 +332,16 @@ implementation gaps rather than completed safety fixes.
 
 | Source expression | Observed limitation | Required regression |
 | --- | --- | --- |
-| `libeg/image.c:egLoadIcon` | The result of `egDecodeAny` is dereferenced before it is checked for NULL | Invalid/unsupported icon bytes and allocator failure must return without dereference |
-| `libeg/image.c:egCropImage` | `StartX + Width` and `StartY + Height` can wrap before boundary comparison | Unsigned-max coordinates and zero/nonzero crop widths must be rejected safely |
-| `libeg/screen.c:egScreenShot` | Failure of `egFindESP` returns after BMP encoding without freeing `FileData` | Failed ESP lookup with tracked EFI pool allocation must release encoded image bytes |
-| `filesystems/fsw_ext4.c:test_root` | The power loop multiplies a fixed-width accumulator without overflow detection | Large group numbers around the first 32-bit wrap must terminate and report correct sparse-group membership |
-| `filesystems/fsw_efi.c:fsw_efi_main` | If Component Name protocol installation fails after Driver Binding was installed, the first protocol is not visibly rolled back | Force the second protocol install to fail and verify all previously published interfaces are removed or deliberately retained under a documented policy |
-| `boot/menu.c:TextMenuStyle` | Display-row string allocation is followed by dereferences without explicit independent OOM checks | Inject OOM at the array and each row allocation before painting and during menu teardown |
-| `boot/menu.c:ComputeSubScreenWindowSize` | Width calculation mixes rendered-pixel text measurements with UTF-16 entry title code-unit counts | Compare large proportional TrueType menu labels at narrow and wide GOP modes with clipping detection |
-| `libeg/ttf.c:mbPrepare` | The initialisation latch is set before all font files load, so later SelfDir availability does not trigger a retry | Initialise with unavailable SelfDir, then restore it and verify documented recovery/retry policy |
-| `filesystems/fsw_btrfs.c:grub_btrfs_lzo_decompress` | Input length and intermediate block-boundary checks are insufficient for all page header reads | Truncated page headers, crafted compressed lengths and output-boundary fault injection |
-| `filesystems/fsw_ntfs.c:attribute_get_rle` | No minimum record length and no validation of the encoded runlist start offset | Short nonresident attributes and offsets beyond record length must not reach decoding |
+| `src/graphics/image.c:egLoadIcon` | The result of `egDecodeAny` is dereferenced before it is checked for NULL | Invalid/unsupported icon bytes and allocator failure must return without dereference |
+| `src/graphics/image.c:egCropImage` | `StartX + Width` and `StartY + Height` can wrap before boundary comparison | Unsigned-max coordinates and zero/nonzero crop widths must be rejected safely |
+| `src/graphics/screen.c:egScreenShot` | Failure of `egFindESP` returns after BMP encoding without freeing `FileData` | Failed ESP lookup with tracked EFI pool allocation must release encoded image bytes |
+| `src/filesystems/fsw_ext4.c:test_root` | The power loop multiplies a fixed-width accumulator without overflow detection | Large group numbers around the first 32-bit wrap must terminate and report correct sparse-group membership |
+| `src/filesystems/fsw_efi.c:fsw_efi_main` | If Component Name protocol installation fails after Driver Binding was installed, the first protocol is not visibly rolled back | Force the second protocol install to fail and verify all previously published interfaces are removed or deliberately retained under a documented policy |
+| `src/core/menu.c:TextMenuStyle` | Display-row string allocation is followed by dereferences without explicit independent OOM checks | Inject OOM at the array and each row allocation before painting and during menu teardown |
+| `src/core/menu.c:ComputeSubScreenWindowSize` | Width calculation mixes rendered-pixel text measurements with UTF-16 entry title code-unit counts | Compare large proportional TrueType menu labels at narrow and wide GOP modes with clipping detection |
+| `src/graphics/ttf.c:mbPrepare` | The initialisation latch is set before all font files load, so later SelfDir availability does not trigger a retry | Initialise with unavailable SelfDir, then restore it and verify documented recovery/retry policy |
+| `src/filesystems/fsw_btrfs.c:grub_btrfs_lzo_decompress` | Input length and intermediate block-boundary checks are insufficient for all page header reads | Truncated page headers, crafted compressed lengths and output-boundary fault injection |
+| `src/filesystems/fsw_ntfs.c:attribute_get_rle` | No minimum record length and no validation of the encoded runlist start offset | Short nonresident attributes and offsets beyond record length must not reach decoding |
 
 These checks are independent of whether an unrelated workflow succeeds at
 compilation or displays a boot menu. They also remain distinct from the planned
@@ -353,12 +353,12 @@ This section records *review targets*, not newly executed tests or newly repaire
 
 | Source contract | Source-visible assumption or failure distinction | Evidence still required |
 | --- | --- | --- |
-| `filesystems/fsw_ntfs.c` field readers and MFT initialisation | GETU* helpers do not take buffer lengths; `init_mft` does not propagate its allocation status | Truncated record fixtures, misaligned metadata where supported, and allocation-failure injection |
-| `filesystems/fsw_ntfs.c` resident/nonresident reads | Short or zero return conflates EOF with selected failure paths; metadata-derived offset arithmetic needs independent bounds scrutiny | Sparse, resident, compressed, truncated and high-offset image fixtures with independently checked output |
-| `filesystems/fsw_ntfs.c` index allocation bitmap and reparse links | Bitmap last-byte comparison and reparse-field bounds require adversarial record coverage | Zero, first, last, and one-past-end index cases; malformed reparse tags and short name buffers |
-| `EfiLib/DevicePath.c` diagnostic renderers | Node renderers assume sufficient backing data; fallback walk lacks an external total byte length | Malformed node-length, missing terminator, display truncation and allocator-fault fixtures |
-| `boot/scan.c` inventory and submenu lifetime | Menu children can share volume pointers; network discovery may execute an EFI child while scanning | Repeated rescans, failed child launches, menu ownership assertions and multi-volume selection checks |
-| `boot/lib.c` device-path to volume resolution | Existing output pointers are released before replacement, although discovered volume pointers may be borrowed from the global inventory | Ownership-aware call-site review and fault injection; no claim of safety from comment-only work |
+| `src/filesystems/fsw_ntfs.c` field readers and MFT initialisation | GETU* helpers do not take buffer lengths; `init_mft` does not propagate its allocation status | Truncated record fixtures, misaligned metadata where supported, and allocation-failure injection |
+| `src/filesystems/fsw_ntfs.c` resident/nonresident reads | Short or zero return conflates EOF with selected failure paths; metadata-derived offset arithmetic needs independent bounds scrutiny | Sparse, resident, compressed, truncated and high-offset image fixtures with independently checked output |
+| `src/filesystems/fsw_ntfs.c` index allocation bitmap and reparse links | Bitmap last-byte comparison and reparse-field bounds require adversarial record coverage | Zero, first, last, and one-past-end index cases; malformed reparse tags and short name buffers |
+| `src/efi/DevicePath.c` diagnostic renderers | Node renderers assume sufficient backing data; fallback walk lacks an external total byte length | Malformed node-length, missing terminator, display truncation and allocator-fault fixtures |
+| `src/core/scan.c` inventory and submenu lifetime | Menu children can share volume pointers; network discovery may execute an EFI child while scanning | Repeated rescans, failed child launches, menu ownership assertions and multi-volume selection checks |
+| `src/core/lib.c` device-path to volume resolution | Existing output pointers are released before replacement, although discovered volume pointers may be borrowed from the global inventory | Ownership-aware call-site review and fault injection; no claim of safety from comment-only work |
 
 **Source-only change check.** For an engineering-comments commit, compare the changed C and header files with comments removed and whitespace normalised; the remaining tokens must match the parent revision. Also review every added assertion against its implementing routine. This equivalence test excludes documentation itself and is not a substitute for firmware compilation, host unit tests, QEMU execution, or a physical-hardware boot test.
 
@@ -373,21 +373,21 @@ evidence.
 
 | Component and exact boundary | Source-visible mechanism | Required qualification evidence |
 | --- | --- | --- |
-| `libeg/nanojpeg_xtra.c:egDecodeJPEG` with `nanojpeg.c:njDone` | Adapter frees `njGetImage()` and then `njDone()` frees the same decoder-managed allocation; grayscale output is one-byte pixels but the adapter casts it to RGB triples | EFI-allocator/ASan tests of grayscale and RGB JPEGs, decoder failure, repeated decoding, and exactly-once deallocation |
-| `libeg/lodepng_xtra.c:lodepng_realloc` and `egDecodePNG` | Reallocation now frees the old allocation on success, retains it on failure and guards the size prefix addition; decoded pixel cleanup already exists on image-creation failure | Host gate checks growth, shrinkage, forced allocation failure, preserved data and overflow; complete image decoding failure injection remains separate. |
-| `filesystems/fsw_btrfs_zstd.h:zstd_decompress` | Early `goto finish` can reach a zero-fill using `out_buf.pos` before that field is initialised; short completed decode is zero-padded and reported as full requested length | Workspace-allocation failure, truncated frame, sparse/short-output cases with exact byte counts and absence of writes on failure |
-| `filesystems/fsw_btrfs.c:grub_btrfs_lzo_decompress` | Compressed-page size words and skipped segments are not bounded at every dereference/advance by remaining input length | Truncated headers, overdeclared blocks, page-alignment padding and extent-offset fuzz fixtures |
-| `gzip/decompress_inflate.c:gunzip` | Wrapper handles fixed gzip header and FNAME but not all other RFC 1952 optional fields before raw DEFLATE | Complete combinations of FEXTRA, FCOMMENT, FHCRC, FNAME and truncated/invalid wrappers, checking decoded-length publication |
-| `filesystems/fsw_lib.c` / `fsw_strfunc.h` | Historical continuation-byte overread addressed by validating both byte and unit counts before equality or conversion; the unused Python generator is retired | `tests/fsw-string-regressions.c` is wired into the host gate with ASan/UBSan; qualification requires the successful run for this revision. Complete Unicode scalar and normalization semantics remain outside this bounded fix. |
-| `filesystems/fsw_core.c:fsw_dnode_lookup_path` | Intermediate non-directory now reaches common cleanup with FSW_UNSUPPORTED, instead of leaking its retained node | Fault-injected directory traversal with reference accounting before/after error remains required. |
-| `filesystems/scandisk.c:scan_disks` | Successful enumeration now releases the EFI handle array; EFI error status stops enumeration rather than using unspecified outputs | Repeated probe scans under a counted EFI pool, including zero and failed enumerations remain required. |
-| `EfiLib/BdsTianoCore.c:BdsLibVariableToOption` | Boot#### UTF-16 text and embedded device-path size are read before complete variable bounds validation; malformed sizes may underflow derived lengths | Malformed NVRAM load-option fixtures, unterminated descriptions, zero/oversized FilePathSize, allocation faults |
-| `EfiLib/BmLib.c:EfiLibFileInfo` and `EfiLibFileSystemInfo` | Two-call GetInfo paths can retain an allocated buffer on failed second query; pool allocation failure is not fully checked | EFI mock returning BUFFER_TOO_SMALL then failure and out-of-resources; verify ownership/callback arguments |
-| `EfiLib/gnuefi-helper.c:UnicodeStrToAsciiStr` | Destination capacity and representability are debug ASSERT assumptions; no explicit capacity argument | Small destination, non-ASCII code unit and unterminated source, with explicit release-build rejection contract |
-| `boot-native-installer.run` final `Problems` test | With `set -u`, `Problems` may be unset on a clean install, so `[[ $Problems ]]` may abort before returning a success status | Source-isolated no-error installer fixture that reaches final exit zero, plus failed-copy and failed-NVRAM cases |
+| `src/graphics/nanojpeg_xtra.c:egDecodeJPEG` with `nanojpeg.c:njDone` | Adapter frees `njGetImage()` and then `njDone()` frees the same decoder-managed allocation; grayscale output is one-byte pixels but the adapter casts it to RGB triples | EFI-allocator/ASan tests of grayscale and RGB JPEGs, decoder failure, repeated decoding, and exactly-once deallocation |
+| `src/graphics/lodepng_xtra.c:lodepng_realloc` and `egDecodePNG` | Reallocation now frees the old allocation on success, retains it on failure and guards the size prefix addition; decoded pixel cleanup already exists on image-creation failure | Host gate checks growth, shrinkage, forced allocation failure, preserved data and overflow; complete image decoding failure injection remains separate. |
+| `src/filesystems/fsw_btrfs_zstd.h:zstd_decompress` | Early `goto finish` can reach a zero-fill using `out_buf.pos` before that field is initialised; short completed decode is zero-padded and reported as full requested length | Workspace-allocation failure, truncated frame, sparse/short-output cases with exact byte counts and absence of writes on failure |
+| `src/filesystems/fsw_btrfs.c:grub_btrfs_lzo_decompress` | Compressed-page size words and skipped segments are not bounded at every dereference/advance by remaining input length | Truncated headers, overdeclared blocks, page-alignment padding and extent-offset fuzz fixtures |
+| `src/compression/decompress_inflate.c:gunzip` | Wrapper handles fixed gzip header and FNAME but not all other RFC 1952 optional fields before raw DEFLATE | Complete combinations of FEXTRA, FCOMMENT, FHCRC, FNAME and truncated/invalid wrappers, checking decoded-length publication |
+| `src/filesystems/fsw_lib.c` / `fsw_strfunc.h` | Historical continuation-byte overread addressed by validating both byte and unit counts before equality or conversion; the unused Python generator is retired | `tests/fsw-string-regressions.c` is wired into the host gate with ASan/UBSan; qualification requires the successful run for this revision. Complete Unicode scalar and normalization semantics remain outside this bounded fix. |
+| `src/filesystems/fsw_core.c:fsw_dnode_lookup_path` | Intermediate non-directory now reaches common cleanup with FSW_UNSUPPORTED, instead of leaking its retained node | Fault-injected directory traversal with reference accounting before/after error remains required. |
+| `src/filesystems/scandisk.c:scan_disks` | Successful enumeration now releases the EFI handle array; EFI error status stops enumeration rather than using unspecified outputs | Repeated probe scans under a counted EFI pool, including zero and failed enumerations remain required. |
+| `src/efi/BdsTianoCore.c:BdsLibVariableToOption` | Boot#### UTF-16 text and embedded device-path size are read before complete variable bounds validation; malformed sizes may underflow derived lengths | Malformed NVRAM load-option fixtures, unterminated descriptions, zero/oversized FilePathSize, allocation faults |
+| `src/efi/BmLib.c:EfiLibFileInfo` and `EfiLibFileSystemInfo` | Two-call GetInfo paths can retain an allocated buffer on failed second query; pool allocation failure is not fully checked | EFI mock returning BUFFER_TOO_SMALL then failure and out-of-resources; verify ownership/callback arguments |
+| `src/efi/gnuefi-helper.c:UnicodeStrToAsciiStr` | Destination capacity and representability are debug ASSERT assumptions; no explicit capacity argument | Small destination, non-ASCII code unit and unterminated source, with explicit release-build rejection contract |
+| `packaging/boot-native-installer.run` final `Problems` test | With `set -u`, `Problems` may be unset on a clean install, so `[[ $Problems ]]` may abort before returning a success status | Source-isolated no-error installer fixture that reaches final exit zero, plus failed-copy and failed-NVRAM cases |
 | `packaging/install-generic.sh` firmware registration | Activation and BootOrder promotion are separate irreversible firmware steps; re-reading the order does not make them atomic | Disposable NVRAM partial-write and rollback/error-reporting fixtures, preserving independent vendor entries |
-| `filesystems/fsw_hfs.c` | Block-size shift accepts non-power-of-two metadata, 1904-to-1970 time translation wraps on early dates, catalog callback trusts record body length | Disk images with illegal allocation block size, historical timestamps and truncated catalog records |
-| `filesystems/fsw_ext4.c:test_root` | Multiplication of a fixed-width accumulator can wrap while testing sparse-group powers | Largest-group boundary cases and overflow-aware reference comparison |
+| `src/filesystems/fsw_hfs.c` | Block-size shift accepts non-power-of-two metadata, 1904-to-1970 time translation wraps on early dates, catalog callback trusts record body length | Disk images with illegal allocation block size, historical timestamps and truncated catalog records |
+| `src/filesystems/fsw_ext4.c:test_root` | Multiplication of a fixed-width accumulator can wrap while testing sparse-group powers | Largest-group boundary cases and overflow-aware reference comparison |
 
 ### Review boundary and reproducibility
 
@@ -417,166 +417,166 @@ Baseline revision: `3723692da9de44ab97082e8d6df7197e612a8e76`. The following is 
 
 | File | Function-like definitions | Review scope |
 | --- | ---: | --- |
-| `EfiLib/AbsolutePointer.h` | 0 | ABI/header |
-| `EfiLib/BdsConnect.c` | 3 | Maintained implementation |
-| `EfiLib/BdsHelper.c` | 2 | Maintained implementation |
-| `EfiLib/BdsHelper.h` | 0 | ABI/header |
-| `EfiLib/BdsTianoCore.c` | 2 | Maintained implementation |
-| `EfiLib/BmLib.c` | 4 | Maintained implementation |
-| `EfiLib/DevicePath.c` | 37 | Maintained implementation |
-| `EfiLib/DevicePathUtilities.h` | 0 | ABI/header |
-| `EfiLib/GenericBdsLib.h` | 0 | ABI/header |
-| `EfiLib/LegacyBios.h` | 0 | ABI/header |
-| `EfiLib/Platform.h` | 0 | ABI/header |
-| `EfiLib/gnuefi-helper.c` | 1 | Maintained implementation |
-| `EfiLib/gnuefi-helper.h` | 0 | ABI/header |
-| `EfiLib/legacy.c` | 13 | Maintained implementation |
-| `EfiLib/legacy.h` | 0 | ABI/header |
-| `boot/AutoGen.c` | 1 | Generated/embedded |
-| `boot/AutoGen.h` | 0 | Generated/embedded |
-| `boot/apple.c` | 4 | Maintained implementation |
-| `boot/apple.h` | 0 | ABI/header |
-| `boot/config.c` | 22 | Maintained implementation |
-| `boot/config.h` | 0 | ABI/header |
-| `boot/crc32.c` | 1 | Maintained implementation |
-| `boot/crc32.h` | 0 | ABI/header |
-| `boot/driver_support.c` | 5 | Maintained implementation |
-| `boot/driver_support.h` | 0 | ABI/header |
-| `boot/global.h` | 0 | ABI/header |
-| `boot/gpt.c` | 7 | Maintained implementation |
-| `boot/gpt.h` | 0 | ABI/header |
-| `boot/icns.c` | 3 | Maintained implementation |
-| `boot/icns.h` | 0 | ABI/header |
-| `boot/install.c` | 8 | Maintained implementation |
-| `boot/install.h` | 0 | ABI/header |
-| `boot/launch_efi.c` | 8 | Maintained implementation |
-| `boot/launch_efi.h` | 0 | ABI/header |
-| `boot/launch_legacy.c` | 15 | Maintained implementation |
-| `boot/launch_legacy.h` | 0 | ABI/header |
-| `boot/lib.c` | 49 | Maintained implementation |
-| `boot/lib.h` | 0 | ABI/header |
-| `boot/line_edit.c` | 3 | Maintained implementation |
-| `boot/line_edit.h` | 0 | ABI/header |
-| `boot/linux.c` | 7 | Maintained implementation |
-| `boot/linux.h` | 0 | ABI/header |
-| `boot/log.c` | 5 | Maintained implementation |
-| `boot/log.h` | 0 | ABI/header |
-| `boot/main.c` | 10 | Maintained implementation |
-| `boot/menu.c` | 43 | Maintained implementation |
-| `boot/menu.h` | 0 | ABI/header |
-| `boot/mystrings.c` | 21 | Maintained implementation |
-| `boot/mystrings.h` | 0 | ABI/header |
-| `boot/pointer.c` | 9 | Maintained implementation |
-| `boot/pointer.h` | 0 | ABI/header |
-| `boot/scan.c` | 31 | Maintained implementation |
-| `boot/scan.h` | 0 | ABI/header |
-| `boot/screen.c` | 22 | Maintained implementation |
-| `boot/screen.h` | 0 | ABI/header |
-| `filesystems/AutoGen.c` | 5 | Generated/embedded |
-| `filesystems/AutoGen.h` | 0 | Generated/embedded |
-| `filesystems/crc32c.c` | 1 | Maintained implementation |
-| `filesystems/edk2/ComponentName.h` | 0 | ABI/header |
-| `filesystems/edk2/DriverBinding.h` | 0 | ABI/header |
-| `filesystems/fsw_base.h` | 0 | ABI/header |
-| `filesystems/fsw_btrfs.c` | 39 | Maintained implementation |
-| `filesystems/fsw_btrfs_zstd.h` | 5 | ABI/header |
-| `filesystems/fsw_core.c` | 25 | Maintained implementation |
-| `filesystems/fsw_core.h` | 0 | ABI/header |
-| `filesystems/fsw_efi.c` | 33 | Maintained implementation |
-| `filesystems/fsw_efi.h` | 0 | ABI/header |
-| `filesystems/fsw_efi_base.h` | 0 | ABI/header |
-| `filesystems/fsw_efi_edk2_base.h` | 0 | ABI/header |
-| `filesystems/fsw_efi_lib.c` | 3 | Maintained implementation |
-| `filesystems/fsw_ext2.c` | 11 | Maintained implementation |
-| `filesystems/fsw_ext2.h` | 0 | ABI/header |
-| `filesystems/fsw_ext2_disk.h` | 0 | ABI/header |
-| `filesystems/fsw_ext4.c` | 16 | Maintained implementation |
-| `filesystems/fsw_ext4.h` | 0 | ABI/header |
-| `filesystems/fsw_ext4_disk.h` | 0 | ABI/header |
-| `filesystems/fsw_hfs.c` | 26 | Maintained implementation |
-| `filesystems/fsw_hfs.h` | 8 | ABI/header |
-| `filesystems/fsw_iso9660.c` | 14 | Maintained implementation |
-| `filesystems/fsw_iso9660.h` | 0 | ABI/header |
-| `filesystems/fsw_lib.c` | 8 | Maintained implementation |
-| `filesystems/fsw_ntfs.c` | 57 | Maintained implementation |
-| `filesystems/fsw_reiserfs.c` | 14 | Maintained implementation |
-| `filesystems/fsw_reiserfs.h` | 0 | ABI/header |
-| `filesystems/fsw_reiserfs_disk.h` | 0 | ABI/header |
-| `filesystems/fsw_strfunc.h` | 15 | ABI/header |
-| `filesystems/gzio.c` | 13 | Bundled decoder |
-| `filesystems/hfs_format.h` | 0 | ABI/header |
-| `filesystems/lzoconf.h` | 0 | ABI/header |
-| `filesystems/lzodefs.h` | 0 | Bundled decoder |
-| `filesystems/minilzo.c` | 11 | Bundled decoder |
-| `filesystems/minilzo.h` | 0 | Bundled decoder |
-| `filesystems/scandisk.c` | 5 | Maintained implementation |
-| `filesystems/test/fsw_posix.c` | 13 | Maintained implementation |
-| `filesystems/test/fsw_posix.h` | 0 | ABI/header |
-| `filesystems/test/fsw_posix_base.h` | 0 | ABI/header |
-| `filesystems/test/lslr.c` | 3 | Maintained implementation |
-| `filesystems/test/lsroot.c` | 1 | Maintained implementation |
-| `filesystems/zstd/bitstream.h` | 12 | Bundled decoder |
-| `filesystems/zstd/error_private.h` | 0 | Bundled decoder |
-| `filesystems/zstd/fse.h` | 6 | Bundled decoder |
-| `filesystems/zstd/fse_decompress.c` | 6 | Bundled decoder |
-| `filesystems/zstd/huf.h` | 0 | Bundled decoder |
-| `filesystems/zstd/huf_decompress.c` | 22 | Bundled decoder |
-| `filesystems/zstd/mem.h` | 8 | Bundled decoder |
-| `filesystems/zstd/xxhash.h` | 0 | Bundled decoder |
-| `filesystems/zstd/xxhash64.c` | 5 | Bundled decoder |
-| `filesystems/zstd/zstd.h` | 2 | Bundled decoder |
-| `filesystems/zstd/zstd_decompress.c` | 39 | Bundled decoder |
-| `filesystems/zstd/zstd_internal.h` | 3 | Bundled decoder |
-| `gzip/decompress_inflate.c` | 2 | Maintained implementation |
-| `gzip/zlib_inflate/inffast.c` | 2 | Bundled decoder |
-| `gzip/zlib_inflate/inffast.h` | 0 | Bundled decoder |
-| `gzip/zlib_inflate/inffixed.h` | 0 | Bundled decoder |
-| `gzip/zlib_inflate/inflate.c` | 9 | Bundled decoder |
-| `gzip/zlib_inflate/inflate.h` | 0 | Bundled decoder |
-| `gzip/zlib_inflate/inftrees.c` | 1 | Bundled decoder |
-| `gzip/zlib_inflate/inftrees.h` | 0 | Bundled decoder |
-| `gzip/zlib_inflate/infutil.c` | 1 | Bundled decoder |
-| `gzip/zlib_inflate/infutil.h` | 0 | Bundled decoder |
-| `gzip/zlib_inflate/zconf.h` | 0 | Bundled decoder |
-| `gzip/zlib_inflate/zlib.h` | 1 | Bundled decoder |
-| `gzip/zlib_inflate/zutil.h` | 1 | Bundled decoder |
-| `include/Bmp.h` | 0 | ABI/header |
-| `include/Handle.h` | 0 | ABI/header |
-| `include/PeImage.h` | 0 | ABI/header |
-| `include/PeImage2.h` | 0 | ABI/header |
-| `include/RemovableMedia.h` | 0 | ABI/header |
-| `include/egemb_arrow_left.h` | 0 | Generated/embedded |
-| `include/egemb_arrow_right.h` | 0 | Generated/embedded |
-| `include/egemb_back_selected_big.h` | 0 | Generated/embedded |
-| `include/egemb_back_selected_small.h` | 0 | Generated/embedded |
-| `include/egemb_boot_banner.h` | 0 | Generated/embedded |
-| `include/boot_call_wrapper.h` | 0 | ABI/header |
-| `include/syslinux_mbr.h` | 0 | Generated/embedded |
-| `include/tiano_includes.h` | 0 | ABI/header |
-| `include/version.h` | 0 | ABI/header |
-| `libeg/efiConsoleControl.h` | 0 | ABI/header |
-| `libeg/efiUgaDraw.h` | 0 | ABI/header |
-| `libeg/image.c` | 24 | Maintained implementation |
-| `libeg/libeg.h` | 0 | ABI/header |
-| `libeg/libegint.h` | 0 | ABI/header |
-| `libeg/load_bmp.c` | 2 | Maintained implementation |
-| `libeg/load_icns.c` | 2 | Maintained implementation |
-| `libeg/lodepng.c` | 254 | Bundled decoder |
-| `libeg/lodepng.h` | 0 | ABI/header |
-| `libeg/lodepng_xtra.c` | 8 | Maintained implementation |
-| `libeg/nanojpeg.c` | 31 | Bundled decoder |
-| `libeg/nanojpeg_xtra.c` | 1 | Maintained implementation |
-| `libeg/screen.c` | 19 | Maintained implementation |
-| `libeg/stb_truetype.h` | 151 | Bundled decoder |
-| `libeg/ttf.c` | 34 | Maintained implementation |
-| `mok/guid.c` | 0 | Maintained implementation |
-| `mok/guid.h` | 0 | ABI/header |
-| `mok/mok.c` | 3 | Maintained implementation |
-| `mok/mok.h` | 0 | ABI/header |
-| `mok/security_policy.c` | 4 | Maintained implementation |
-| `mok/security_policy.h` | 0 | ABI/header |
-| `mok/simple_file.c` | 2 | Maintained implementation |
-| `mok/simple_file.h` | 0 | ABI/header |
+| `src/efi/AbsolutePointer.h` | 0 | ABI/header |
+| `src/efi/BdsConnect.c` | 3 | Maintained implementation |
+| `src/efi/BdsHelper.c` | 2 | Maintained implementation |
+| `src/efi/BdsHelper.h` | 0 | ABI/header |
+| `src/efi/BdsTianoCore.c` | 2 | Maintained implementation |
+| `src/efi/BmLib.c` | 4 | Maintained implementation |
+| `src/efi/DevicePath.c` | 37 | Maintained implementation |
+| `src/efi/DevicePathUtilities.h` | 0 | ABI/header |
+| `src/efi/GenericBdsLib.h` | 0 | ABI/header |
+| `src/efi/LegacyBios.h` | 0 | ABI/header |
+| `src/efi/Platform.h` | 0 | ABI/header |
+| `src/efi/gnuefi-helper.c` | 1 | Maintained implementation |
+| `src/efi/gnuefi-helper.h` | 0 | ABI/header |
+| `src/efi/legacy.c` | 13 | Maintained implementation |
+| `src/efi/legacy.h` | 0 | ABI/header |
+| `src/core/AutoGen.c` | 1 | Generated/embedded |
+| `src/core/AutoGen.h` | 0 | Generated/embedded |
+| `src/core/apple.c` | 4 | Maintained implementation |
+| `src/core/apple.h` | 0 | ABI/header |
+| `src/core/config.c` | 22 | Maintained implementation |
+| `src/core/config.h` | 0 | ABI/header |
+| `src/core/crc32.c` | 1 | Maintained implementation |
+| `src/core/crc32.h` | 0 | ABI/header |
+| `src/core/driver_support.c` | 5 | Maintained implementation |
+| `src/core/driver_support.h` | 0 | ABI/header |
+| `src/core/global.h` | 0 | ABI/header |
+| `src/core/gpt.c` | 7 | Maintained implementation |
+| `src/core/gpt.h` | 0 | ABI/header |
+| `src/core/icns.c` | 3 | Maintained implementation |
+| `src/core/icns.h` | 0 | ABI/header |
+| `src/core/install.c` | 8 | Maintained implementation |
+| `src/core/install.h` | 0 | ABI/header |
+| `src/core/launch_efi.c` | 8 | Maintained implementation |
+| `src/core/launch_efi.h` | 0 | ABI/header |
+| `src/core/launch_legacy.c` | 15 | Maintained implementation |
+| `src/core/launch_legacy.h` | 0 | ABI/header |
+| `src/core/lib.c` | 49 | Maintained implementation |
+| `src/core/lib.h` | 0 | ABI/header |
+| `src/core/line_edit.c` | 3 | Maintained implementation |
+| `src/core/line_edit.h` | 0 | ABI/header |
+| `src/core/linux.c` | 7 | Maintained implementation |
+| `src/core/linux.h` | 0 | ABI/header |
+| `src/core/log.c` | 5 | Maintained implementation |
+| `src/core/log.h` | 0 | ABI/header |
+| `src/core/main.c` | 10 | Maintained implementation |
+| `src/core/menu.c` | 43 | Maintained implementation |
+| `src/core/menu.h` | 0 | ABI/header |
+| `src/core/mystrings.c` | 21 | Maintained implementation |
+| `src/core/mystrings.h` | 0 | ABI/header |
+| `src/core/pointer.c` | 9 | Maintained implementation |
+| `src/core/pointer.h` | 0 | ABI/header |
+| `src/core/scan.c` | 31 | Maintained implementation |
+| `src/core/scan.h` | 0 | ABI/header |
+| `src/core/screen.c` | 22 | Maintained implementation |
+| `src/core/screen.h` | 0 | ABI/header |
+| `src/filesystems/AutoGen.c` | 5 | Generated/embedded |
+| `src/filesystems/AutoGen.h` | 0 | Generated/embedded |
+| `src/filesystems/crc32c.c` | 1 | Maintained implementation |
+| `src/filesystems/edk2/ComponentName.h` | 0 | ABI/header |
+| `src/filesystems/edk2/DriverBinding.h` | 0 | ABI/header |
+| `src/filesystems/fsw_base.h` | 0 | ABI/header |
+| `src/filesystems/fsw_btrfs.c` | 39 | Maintained implementation |
+| `src/filesystems/fsw_btrfs_zstd.h` | 5 | ABI/header |
+| `src/filesystems/fsw_core.c` | 25 | Maintained implementation |
+| `src/filesystems/fsw_core.h` | 0 | ABI/header |
+| `src/filesystems/fsw_efi.c` | 33 | Maintained implementation |
+| `src/filesystems/fsw_efi.h` | 0 | ABI/header |
+| `src/filesystems/fsw_efi_base.h` | 0 | ABI/header |
+| `src/filesystems/fsw_efi_edk2_base.h` | 0 | ABI/header |
+| `src/filesystems/fsw_efi_lib.c` | 3 | Maintained implementation |
+| `src/filesystems/fsw_ext2.c` | 11 | Maintained implementation |
+| `src/filesystems/fsw_ext2.h` | 0 | ABI/header |
+| `src/filesystems/fsw_ext2_disk.h` | 0 | ABI/header |
+| `src/filesystems/fsw_ext4.c` | 16 | Maintained implementation |
+| `src/filesystems/fsw_ext4.h` | 0 | ABI/header |
+| `src/filesystems/fsw_ext4_disk.h` | 0 | ABI/header |
+| `src/filesystems/fsw_hfs.c` | 26 | Maintained implementation |
+| `src/filesystems/fsw_hfs.h` | 8 | ABI/header |
+| `src/filesystems/fsw_iso9660.c` | 14 | Maintained implementation |
+| `src/filesystems/fsw_iso9660.h` | 0 | ABI/header |
+| `src/filesystems/fsw_lib.c` | 8 | Maintained implementation |
+| `src/filesystems/fsw_ntfs.c` | 57 | Maintained implementation |
+| `src/filesystems/fsw_reiserfs.c` | 14 | Maintained implementation |
+| `src/filesystems/fsw_reiserfs.h` | 0 | ABI/header |
+| `src/filesystems/fsw_reiserfs_disk.h` | 0 | ABI/header |
+| `src/filesystems/fsw_strfunc.h` | 15 | ABI/header |
+| `src/filesystems/gzio.c` | 13 | Bundled decoder |
+| `src/filesystems/hfs_format.h` | 0 | ABI/header |
+| `src/filesystems/lzoconf.h` | 0 | ABI/header |
+| `src/filesystems/lzodefs.h` | 0 | Bundled decoder |
+| `src/filesystems/minilzo.c` | 11 | Bundled decoder |
+| `src/filesystems/minilzo.h` | 0 | Bundled decoder |
+| `src/filesystems/scandisk.c` | 5 | Maintained implementation |
+| `src/filesystems/test/fsw_posix.c` | 13 | Maintained implementation |
+| `src/filesystems/test/fsw_posix.h` | 0 | ABI/header |
+| `src/filesystems/test/fsw_posix_base.h` | 0 | ABI/header |
+| `src/filesystems/test/lslr.c` | 3 | Maintained implementation |
+| `src/filesystems/test/lsroot.c` | 1 | Maintained implementation |
+| `src/filesystems/zstd/bitstream.h` | 12 | Bundled decoder |
+| `src/filesystems/zstd/error_private.h` | 0 | Bundled decoder |
+| `src/filesystems/zstd/fse.h` | 6 | Bundled decoder |
+| `src/filesystems/zstd/fse_decompress.c` | 6 | Bundled decoder |
+| `src/filesystems/zstd/huf.h` | 0 | Bundled decoder |
+| `src/filesystems/zstd/huf_decompress.c` | 22 | Bundled decoder |
+| `src/filesystems/zstd/mem.h` | 8 | Bundled decoder |
+| `src/filesystems/zstd/xxhash.h` | 0 | Bundled decoder |
+| `src/filesystems/zstd/xxhash64.c` | 5 | Bundled decoder |
+| `src/filesystems/zstd/zstd.h` | 2 | Bundled decoder |
+| `src/filesystems/zstd/zstd_decompress.c` | 39 | Bundled decoder |
+| `src/filesystems/zstd/zstd_internal.h` | 3 | Bundled decoder |
+| `src/compression/decompress_inflate.c` | 2 | Maintained implementation |
+| `src/compression/zlib_inflate/inffast.c` | 2 | Bundled decoder |
+| `src/compression/zlib_inflate/inffast.h` | 0 | Bundled decoder |
+| `src/compression/zlib_inflate/inffixed.h` | 0 | Bundled decoder |
+| `src/compression/zlib_inflate/inflate.c` | 9 | Bundled decoder |
+| `src/compression/zlib_inflate/inflate.h` | 0 | Bundled decoder |
+| `src/compression/zlib_inflate/inftrees.c` | 1 | Bundled decoder |
+| `src/compression/zlib_inflate/inftrees.h` | 0 | Bundled decoder |
+| `src/compression/zlib_inflate/infutil.c` | 1 | Bundled decoder |
+| `src/compression/zlib_inflate/infutil.h` | 0 | Bundled decoder |
+| `src/compression/zlib_inflate/zconf.h` | 0 | Bundled decoder |
+| `src/compression/zlib_inflate/zlib.h` | 1 | Bundled decoder |
+| `src/compression/zlib_inflate/zutil.h` | 1 | Bundled decoder |
+| `src/include/Bmp.h` | 0 | ABI/header |
+| `src/include/Handle.h` | 0 | ABI/header |
+| `src/include/PeImage.h` | 0 | ABI/header |
+| `src/include/PeImage2.h` | 0 | ABI/header |
+| `src/include/RemovableMedia.h` | 0 | ABI/header |
+| `src/include/egemb_arrow_left.h` | 0 | Generated/embedded |
+| `src/include/egemb_arrow_right.h` | 0 | Generated/embedded |
+| `src/include/egemb_back_selected_big.h` | 0 | Generated/embedded |
+| `src/include/egemb_back_selected_small.h` | 0 | Generated/embedded |
+| `src/include/egemb_boot_banner.h` | 0 | Generated/embedded |
+| `src/include/boot_call_wrapper.h` | 0 | ABI/header |
+| `src/include/syslinux_mbr.h` | 0 | Generated/embedded |
+| `src/include/tiano_includes.h` | 0 | ABI/header |
+| `src/include/version.h` | 0 | ABI/header |
+| `src/graphics/efiConsoleControl.h` | 0 | ABI/header |
+| `src/graphics/efiUgaDraw.h` | 0 | ABI/header |
+| `src/graphics/image.c` | 24 | Maintained implementation |
+| `src/graphics/libeg.h` | 0 | ABI/header |
+| `src/graphics/libegint.h` | 0 | ABI/header |
+| `src/graphics/load_bmp.c` | 2 | Maintained implementation |
+| `src/graphics/load_icns.c` | 2 | Maintained implementation |
+| `src/graphics/lodepng.c` | 254 | Bundled decoder |
+| `src/graphics/lodepng.h` | 0 | ABI/header |
+| `src/graphics/lodepng_xtra.c` | 8 | Maintained implementation |
+| `src/graphics/nanojpeg.c` | 31 | Bundled decoder |
+| `src/graphics/nanojpeg_xtra.c` | 1 | Maintained implementation |
+| `src/graphics/screen.c` | 19 | Maintained implementation |
+| `src/graphics/stb_truetype.h` | 151 | Bundled decoder |
+| `src/graphics/ttf.c` | 34 | Maintained implementation |
+| `src/security/guid.c` | 0 | Maintained implementation |
+| `src/security/guid.h` | 0 | ABI/header |
+| `src/security/mok.c` | 3 | Maintained implementation |
+| `src/security/mok.h` | 0 | ABI/header |
+| `src/security/security_policy.c` | 4 | Maintained implementation |
+| `src/security/security_policy.h` | 0 | ABI/header |
+| `src/security/simple_file.c` | 2 | Maintained implementation |
+| `src/security/simple_file.h` | 0 | ABI/header |
 | `tests/icon-detection-regressions.c` | 23 | Maintained implementation |
 | `tests/validate-fonts.c` | 2 | Maintained implementation |
 **Snapshot composition:** 366 tracked files, comprising 162 C/header files, 50 other text/configuration files and 154 nontext assets. C/header entries above are source-like function-definition *inventory*, not claims of runtime conformance. Generated byte arrays are not ordinary application functions.
@@ -593,41 +593,41 @@ invoke external tools and mutate firmware or disks only when actually run.
 | `.github/workflows/boot.yml` | 0 | CI configuration |
 | `.github/workflows/font-qualification.yml` | 0 | CI configuration |
 | `.github/workflows/icon-detection.yml` | 0 | CI configuration |
-| `EfiLib/Makefile` | 0 | Build recipe |
-| `Make.common` | 0 | Build recipe |
+| `src/efi/Makefile` | 0 | Build recipe |
+| `src/Make.common` | 0 | Build recipe |
 | `Makefile` | 0 | Build recipe |
 | `README.md` | 0 | Engineering document |
-| `boot-native-installer.run` | 26 | Installation/release script |
-| `boot-sb-healthcheck` | 15 | Installation/release script |
-| `boot-sbat-local.csv` | 0 | Configuration/data |
-| `boot-sbat.csv` | 0 | Configuration/data |
-| `boot.conf-sample` | 0 | Configuration/data |
-| `boot/Makefile` | 0 | Build recipe |
+| `packaging/boot-native-installer.run` | 26 | Installation/release script |
+| `packaging/boot-sb-healthcheck` | 15 | Installation/release script |
+| `packaging/boot-sbat-local.csv` | 0 | Configuration/data |
+| `packaging/boot-sbat.csv` | 0 | Configuration/data |
+| `packaging/boot.conf-sample` | 0 | Configuration/data |
+| `src/core/Makefile` | 0 | Build recipe |
 | `docs/ARCHITECTURE.md` | 0 | Engineering document |
 | `docs/CHANGELOG.md` | 0 | Engineering document |
 | `docs/HARDWARE.md` | 0 | Engineering document |
 | `docs/PHILOSOPHY.md` | 0 | Engineering document |
 | `docs/README.md` | 0 | Engineering document |
 | `docs/VALIDATION.md` | 0 | Engineering document |
-| `filesystems/Make.gnuefi` | 0 | Build recipe |
-| `filesystems/Make.tiano` | 0 | Build recipe |
-| `filesystems/Makefile` | 0 | Build recipe |
-| `filesystems/btrfs.inf` | 0 | EDK build descriptor |
-| `filesystems/design.dox` | 0 | Configuration/data |
-| `filesystems/ext2.inf` | 0 | EDK build descriptor |
-| `filesystems/ext4.inf` | 0 | EDK build descriptor |
-| `filesystems/hfs.inf` | 0 | EDK build descriptor |
-| `filesystems/iso9660.inf` | 0 | EDK build descriptor |
-| `filesystems/mk_fsw_strfunc.py` | 0 | Historical inventory: retired generator |
-| `filesystems/ntfs.inf` | 0 | EDK build descriptor |
-| `filesystems/reiserfs.inf` | 0 | EDK build descriptor |
-| `filesystems/test/Makefile` | 0 | Build recipe |
-| `filesystems/test/README` | 0 | Configuration/data |
+| `src/filesystems/Make.gnuefi` | 0 | Build recipe |
+| `src/filesystems/Make.tiano` | 0 | Build recipe |
+| `src/filesystems/Makefile` | 0 | Build recipe |
+| `src/filesystems/btrfs.inf` | 0 | EDK build descriptor |
+| `src/filesystems/design.dox` | 0 | Configuration/data |
+| `src/filesystems/ext2.inf` | 0 | EDK build descriptor |
+| `src/filesystems/ext4.inf` | 0 | EDK build descriptor |
+| `src/filesystems/hfs.inf` | 0 | EDK build descriptor |
+| `src/filesystems/iso9660.inf` | 0 | EDK build descriptor |
+| `src/filesystems/mk_fsw_strfunc.py` | 0 | Historical inventory: retired generator |
+| `src/filesystems/ntfs.inf` | 0 | EDK build descriptor |
+| `src/filesystems/reiserfs.inf` | 0 | EDK build descriptor |
+| `src/filesystems/test/Makefile` | 0 | Build recipe |
+| `src/filesystems/test/README` | 0 | Configuration/data |
 | `fonts/SHA256SUMS` | 0 | Font hash manifest |
-| `gzip/Makefile` | 0 | Build recipe |
-| `libeg/Makefile` | 0 | Build recipe |
-| `mok/Makefile` | 0 | Build recipe |
-| `mountesp` | 1 | Installation/release script |
+| `src/compression/Makefile` | 0 | Build recipe |
+| `src/graphics/Makefile` | 0 | Build recipe |
+| `src/security/Makefile` | 0 | Build recipe |
+| `packaging/mountesp` | 1 | Installation/release script |
 | `packaging/build-release.sh` | 0 | Installation/release script |
 | `packaging/install-generic.sh` | 5 | Installation/release script |
 | `packaging/test-release.sh` | 0 | Installation/release script |

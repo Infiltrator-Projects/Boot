@@ -34,8 +34,8 @@ static UINTN LvmPvCount = 1;
     fprintf(stderr, "FAILED line %d: %s\n", __LINE__, #cond); return 1; \
 } } while (0)
 HOST
-awk '/^static UINT32 LvmU32\(/ {copy=1} /^static EFI_STATUS LvmReadPv\(/ {copy=0} copy {print}' boot/lvm2.c
-awk '/^static BOOLEAN LvmAliases\(/ {copy=1} /^#define LVM_OWNER\(/ {copy=0} copy {print}' boot/lvm2.c
+awk '/^static UINT32 LvmU32\(/ {copy=1} /^static EFI_STATUS LvmReadPv\(/ {copy=0} copy {print}' src/core/lvm2.c
+awk '/^static BOOLEAN LvmAliases\(/ {copy=1} /^#define LVM_OWNER\(/ {copy=0} copy {print}' src/core/lvm2.c
 cat <<'MAIN'
 int main(void) {
     const char *valid =

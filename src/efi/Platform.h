@@ -47,10 +47,10 @@
 #include <Protocol/Variable.h>
 
 #include "../include/Bmp.h"
-#include "../libeg/efiConsoleControl.h"
-#include "../EfiLib/GenericBdsLib.h"
+#include "../graphics/efiConsoleControl.h"
+#include "../efi/GenericBdsLib.h"
 
-#include "../boot/global.h"
+#include "../core/global.h"
 /*
  * OpenProtocolInformation supplies the relationships behind these masks. For
  * example a BY_CHILD_CONTROLLER open identifies bus-driver and parent roles

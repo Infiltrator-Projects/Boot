@@ -2,6 +2,11 @@
 
 This file records changes supported by repository commits and existing release qualification. Version labels are assigned by GitHub Actions; a document-only commit does not itself establish a new functional boot capability.
 
+## 2026-12-07 — Repository layout
+
+- Grouped sources into `src/`, assets into `resources/` and installation utilities/configuration into `packaging/`. Root reduced from 24 entries to eight; all tracked files retained.
+- Source and package workflows follow the new paths. The runtime ESP layout and independent EFI and Common V2 module contract are unchanged.
+
 ## 2026-12-07 — Filesystem and firmware support consolidation
 
 - Inlined format-private on-disk definitions into the respective filesystem readers and combined EFI bridge helpers and private platform definitions. All six EFI driver build targets remain independent.

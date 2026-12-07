@@ -8,8 +8,8 @@
  */
 
 #include "libegint.h"
-#include "../boot/global.h"
-#include "../boot/boot_services.h"
+#include "../core/global.h"
+#include "../core/boot_services.h"
 #include <stddef.h>
 
 #define MB_FONT_COUNT 23

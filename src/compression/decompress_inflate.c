@@ -15,9 +15,9 @@
  * 1952 header validation; optional-field fixtures are still necessary.
  */
 
-#include "../boot/boot_services.h"
-#include "../libeg/lodepng.h"
-#include "../boot/boot_services.h"
+#include "../core/boot_services.h"
+#include "../graphics/lodepng.h"
+#include "../core/boot_services.h"
 
 #define malloc AllocatePool
 #define free MyFreePool

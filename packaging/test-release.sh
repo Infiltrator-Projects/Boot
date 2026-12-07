@@ -25,13 +25,13 @@ test "$(dpkg-deb -f "$deb" Architecture)" = amd64
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 dpkg-deb --contents "$deb" > "$work/package-files.txt"
-[[ $(wc -l < fonts/SHA256SUMS) -eq 23 ]] || exit 1
+[[ $(wc -l < resources/fonts/SHA256SUMS) -eq 23 ]] || exit 1
 while read -r digest face; do
     grep -Fq "/boot/fonts/$face" "$work/package-files.txt" || {
         echo "Missing packaged MB/Daimler font: $face" >&2
         exit 1
     }
-done < fonts/SHA256SUMS
+done < resources/fonts/SHA256SUMS
 grep -Fq 'usr/share/infiltrator-boot/boot/boot_x64.efi' "$work/package-files.txt"
 # Documentation is now part of the staged package but is not an installer.
 # These assertions catch stale packaging loops that silently skip new Markdown.
@@ -66,26 +66,26 @@ bash -n "$work/unpacked/usr/lib/infiltrator-boot/install-generic.sh"
 grep -Fq 'Depends: bash, efibootmgr' <(dpkg-deb -f "$deb")
 bash tests/deb-install-safety.sh "$deb"
 
-test -s themes/boot-luxury.png
+test -s resources/themes/boot-luxury.png
 for asset in boot-luxury.png boot-logo.png boot-mark.png boot-underline.png; do
-    test -s "themes/$asset"
+    test -s "resources/themes/$asset"
     grep -Fq "usr/share/infiltrator-boot/boot/themes/$asset" "$work/package-files.txt"
     test -s "$work/unpacked/usr/share/infiltrator-boot/boot/themes/$asset"
-    cmp -s "themes/$asset" "$work/unpacked/usr/share/infiltrator-boot/boot/themes/$asset" || { echo "Packaged theme differs from Git source: $asset" >&2; exit 1; }
+    cmp -s "resources/themes/$asset" "$work/unpacked/usr/share/infiltrator-boot/boot/themes/$asset" || { echo "Packaged theme differs from Git source: $asset" >&2; exit 1; }
 done
-! grep -Eq 'drawTwinSlash|[Ss][Vv][Gg]' boot/theme.c
-! grep -Eq 'boot-luxury|boot-mark|boot-underline' boot/theme.c
+! grep -Eq 'drawTwinSlash|[Ss][Vv][Gg]' src/core/theme.c
+! grep -Eq 'boot-luxury|boot-mark|boot-underline' src/core/theme.c
 for option in theme_background theme_logo theme_mark theme_underline; do
-    grep -Fq "$option themes/" boot.conf-sample
-    grep -Fq "L\"$option\"" boot/config.c
+    grep -Fq "$option themes/" packaging/boot.conf-sample
+    grep -Fq "L\"$option\"" src/core/config.c
 done
-grep -Fq 'theme_background themes/boot-luxury.png' boot.conf-sample
-grep -Fq 'theme_logo themes/boot-logo.png' boot.conf-sample
-grep -Fq 'ThemeBackgroundFileName' boot/theme.c
-grep -Fq 'ThemeMarkFileName' boot/theme.c
-grep -Fq 'ThemeUnderlineFileName' boot/theme.c
+grep -Fq 'theme_background themes/boot-luxury.png' packaging/boot.conf-sample
+grep -Fq 'theme_logo themes/boot-logo.png' packaging/boot.conf-sample
+grep -Fq 'ThemeBackgroundFileName' src/core/theme.c
+grep -Fq 'ThemeMarkFileName' src/core/theme.c
+grep -Fq 'ThemeUnderlineFileName' src/core/theme.c
 bash -n "$run"
-bash -n boot-native-installer.run
+bash -n packaging/boot-native-installer.run
 test "$(head -n 1 "$run")" = '#!/usr/bin/env bash'
 test "$(stat -c '%s' "$run")" -ge 40000
 test "$(stat -c '%s' "$run")" -lt 200000
@@ -95,13 +95,13 @@ test "$(stat -c '%s' "$run")" -lt 200000
 expected=$(git rev-parse --verify HEAD)
 sed -e "s/__BOOT_SOURCE_COMMIT__/$expected/g" \
     -e "s/__BOOT_RELEASE_VERSION__/$version/g" \
-    boot-native-installer.run > "$work/expected.run"
+    packaging/boot-native-installer.run > "$work/expected.run"
 cmp "$work/expected.run" "$run"
 
 grep -Fxq "SOURCE_SHA=\"$expected\"" "$run"
 grep -Fxq "RELEASE_VERSION=\"$version\"" "$run"
 grep -Fq -- '-DBOOT_RELEASE_VERSION=' "$run"
-grep -Fq 'BOOT_SBAT_CSV=boot-sbat-release.csv' "$run"
+grep -Fq 'BOOT_SBAT_CSV=packaging/boot-sbat-release.csv' "$run"
 grep -Fq "SOURCE_URL='https://github.com/Infiltrator-Projects/Boot.git'" "$run"
 grep -Fq 'fetch --quiet --depth 1 --filter=blob:none origin "$SOURCE_SHA"' "$run"
 grep -Fq 'rev-parse HEAD) == "$SOURCE_SHA"' "$run"
@@ -109,7 +109,7 @@ grep -Fq -- '-march=native -mtune=native -mgeneral-regs-only' "$run"
 grep -Fq 'export BOOT_INSTALL_SOURCE_DIR="$source_dir"' "$run"
 grep -Fq 'set -- --alldrivers' "$run"
 ! grep -Fq 'set -- --nodrivers' "$run"
-grep -Fq 'sparse-checkout set boot EfiLib gzip libeg mok include icons fonts banners themes keys filesystems' "$run"
+grep -Fq 'sparse-checkout set src resources packaging' "$run"
 grep -Fxq 'TargetDir=/EFI/InfiltratorOS/BOOT' "$run"
 grep -Fxq 'TargetX64="BOOTX64.EFI"' "$run"
 # rEFInd-style Secure Boot support is a package-installer responsibility:
