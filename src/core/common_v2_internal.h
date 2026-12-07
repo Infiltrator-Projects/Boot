@@ -5,13 +5,11 @@
 #include "common_v2.h"
 
 typedef struct {
-    VOID *protocol;
     EFI_STATUS last_status;
     BootV2Memory memory;
     BootV2ElfHost host;
 } BootV2UefiMemory;
-/* Requires the UEFI Memory Attribute Protocol and an independent, real
- * authentication callback. Unsupported firmware leaves EFI loading intact. */
+/* Standard UEFI loader-code allocation, independent of optional protocols. */
 EFI_STATUS BootV2UefiMemoryInit(BootV2UefiMemory *,void *,
                               int (*)(void *,const void *,size_t));
 

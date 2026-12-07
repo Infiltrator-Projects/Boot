@@ -80,14 +80,15 @@ static ProviderLoadResult load_provider(EFI_FILE_PROTOCOL *dir,EFI_FILE_INFO *en
 
     memstatus=BootV2UefiMemoryInit(&p->memory,NULL,BootV2Authenticate);
     if(memstatus!=EFI_SUCCESS){
-        LOG(1,LOG_LINE_NORMAL,L"Common V2 unavailable: firmware memory attribute protocol status %r",memstatus);
+        LOG(1,LOG_LINE_NORMAL,L"Common V2 unavailable: memory allocation backend status %r",memstatus);
         FreePool(p);
-        return PROVIDER_STOP; /* Same firmware protocol for every provider. */
+        return PROVIDER_STOP;
     }
 
     /* Enforce the aggregate budget before any page allocation, not after
      * mapping. The ELF loader requests the complete aligned reservation. */
     p->memory.memory.maximum_bytes=available_bytes;
+    LOG(1,LOG_LINE_NORMAL,L"Common V2 standard UEFI loader-code allocation");
     data=read_module(dir,entry,&n);
     if(!data){
         LOG(1,LOG_LINE_NORMAL,L"Common V2 cannot read: %s",entry->FileName);

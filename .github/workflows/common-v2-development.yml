@@ -5,6 +5,8 @@
 name: BOOT Common V2 ecosystem compatibility
 on:
   workflow_dispatch:
+  push:
+    branches: [restore-native-so]
 permissions:
   contents: read
 jobs:

@@ -7,8 +7,9 @@
 /* Restricted AMD64 SysV ELF profile. The host must own the immutable input
  * buffer throughout loading. Authentication must verify that exact buffer
  * against an independently trusted policy, not a digest stored beside it.
- * reserve supplies page-aligned RW/NX memory; protect changes page attributes
- * and release destroys the complete reservation, including on partial failure.
+ * reserve supplies page-aligned memory; protect validates logical segment
+ * permissions and may enforce them on hosts that support this. release
+ * destroys the complete reservation, including on partial failure.
  * None of these callbacks is a Common filesystem ABI; this is BOOT-private. */
 typedef struct {
     void *context;
@@ -33,12 +34,13 @@ typedef struct {
     BootV2ElfRegion regions[BOOT_V2_ELF_MAX_SEGMENTS];
 } BootV2ElfImage;
 /* Check a pointer against actual loaded segment bytes and final permissions,
- * not just the reservation. Executable checks also exclude BSS and padding. */
+ * not just the reservation. Executable checks also exclude BSS and padding.
+ * This is logical ELF metadata, not a claim about hardware page attributes. */
 int boot_v2_elf_contains(const BootV2ElfImage *, uintptr_t, size_t,
                          unsigned required, unsigned forbidden);
 
 /* Returns zero only after authentication, mapping, relocation, exact export
- * lookup and memory protection. Never calls module code. Caller must still
+ * lookup and the host's permission handling. Never calls module code. Caller must still
  * validate the canonical V2 descriptor before exposing a volume. */
 int boot_v2_elf_load(const BootV2ElfHost *, const void *, size_t, BootV2ElfImage *);
 void boot_v2_elf_unload(const BootV2ElfHost *, BootV2ElfImage *);

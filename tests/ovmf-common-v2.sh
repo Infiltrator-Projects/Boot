@@ -191,9 +191,6 @@ cp "$ovmf/OVMF_VARS_4M.fd" "$work/vars.fd"
 qemu=(
  qemu-system-x86_64 -machine q35,smm=on,accel=tcg -cpu max -m 1024
  -global driver=cfi.pflash01,property=secure,value=on
- # Debian's Secure Boot OVMF disables the standard memory-attribute
- # protocol by default; explicitly retain the protocol in this test VM.
- -fw_cfg name=opt/org.tianocore/UninstallMemAttrProtocol,string=no
  -display none -monitor none -net none -no-reboot
  -drive "if=pflash,format=raw,readonly=on,file=$ovmf/OVMF_CODE_4M.secboot.fd"
  -drive "if=pflash,format=raw,file=$work/vars.fd"
@@ -221,6 +218,7 @@ tail -n 100 "$work/boot.log" || true
 grep -aFq 'V2 test Secure Boot active' "$work/boot.log"
 grep -Fq 'Common V2 authenticated reader: EXT4.so' "$work/log.txt"
 grep -Fq 'Common V2 authenticated reader: NTFS.so' "$work/log.txt"
+grep -Fq 'Common V2 standard UEFI loader-code allocation' "$work/log.txt"
 grep -Fq 'Common V2 module rejected: BAD.so' "$work/log.txt"
 grep -Fq 'Common V2 module rejected: REVOKED.so' "$work/log.txt"
 grep -Fq 'Common V2 module rejected: UNTRUSTED.so' "$work/log.txt"
