@@ -10,7 +10,7 @@ name: BOOT optional regression tests
 on:
   workflow_dispatch:
   push:
-    branches: [consolidate-common-v2, consolidate-boot-core]
+    branches: [consolidate-common-v2, consolidate-boot-core, consolidate-filesystem-support]
 
 permissions:
   contents: read

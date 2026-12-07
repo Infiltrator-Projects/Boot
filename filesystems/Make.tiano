@@ -28,7 +28,7 @@ TIANO_INCLUDE_DIRS = -I $(TIANOBASE)/MdePkg \
 		     -I $(TIANOBASE)/EdkCompatibilityPkg/Foundation/Framework/Include \
 		     -I $(TIANOBASE)/EdkCompatibilityPkg/Foundation/Library/Dxe/Include
 
-FSW_NAMES       = fsw_efi fsw_core fsw_efi_lib fsw_lib AutoGen
+FSW_NAMES       = fsw_efi fsw_core fsw_lib AutoGen
 OBJS            = $(FSW_NAMES:=.obj)
 
 BUILDME          = $(DRIVERNAME)_$(FILENAME_CODE).efi

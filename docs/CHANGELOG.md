@@ -2,6 +2,12 @@
 
 This file records changes supported by repository commits and existing release qualification. Version labels are assigned by GitHub Actions; a document-only commit does not itself establish a new functional boot capability.
 
+## 2026-12-07 — Filesystem and firmware support consolidation
+
+- Inlined format-private on-disk definitions into the respective filesystem readers and combined EFI bridge helpers and private platform definitions. All six EFI driver build targets remain independent.
+- Grouped shim and firmware security policy with their GUID definitions in the existing MOK unit; the EFI file utility remains separate.
+- Existing regression assertions retained. Physical hardware and independent provider qualification remain separate.
+
 ## 2026-12-07 — BOOT core source consolidation
 
 - Grouped twenty small core headers into three subsystem interfaces and combined four closely related implementation pairs. Existing EFI drivers, Common V2 support and regression tests remain.

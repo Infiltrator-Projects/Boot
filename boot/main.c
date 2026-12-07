@@ -18,7 +18,6 @@
 #include "boot_ui.h"
 #include "boot_services.h"
 #include "mok.h"
-#include "security_policy.h"
 #ifdef BOOT_COMMON_V2
 #include "common_v2_internal.h"
 #endif

@@ -1,3 +1,6 @@
+/* BOOT / Shim and firmware authentication interfaces. */
+#ifndef INFILTRATOR_MOK_H
+#define INFILTRATOR_MOK_H
 /*
  * BOOT / Shim protocol API
  *
@@ -42,3 +45,19 @@ typedef struct _SHIM_LOCK
 BOOLEAN ShimLoaded(void);
 BOOLEAN ShimValidate (VOID *data, UINT32 size);
 BOOLEAN secure_mode (VOID);
+
+/*
+ * BOOT / Security policy interface
+ *
+ * Installation saves firmware's current authentication callbacks before
+ * replacing them.
+ *
+ * Both operations return EFI_STATUS. Restoration can fail after one of the
+ * two interfaces has already been restored, so status matters at teardown
+ * as well as setup.
+ */
+EFI_STATUS
+security_policy_install(void);
+EFI_STATUS
+security_policy_uninstall(void);
+#endif

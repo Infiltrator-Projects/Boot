@@ -23,7 +23,7 @@ BOOT ships the official InfiltratorOS artwork only. Its PNG/JPEG theme files are
 | Location | Responsibility |
 | --- | --- |
 | `boot/` | EFI entry point, discovery, configuration, menus, device/driver integration and EFI loader launch; grouped core interfaces in `boot_services.h`, `boot_ui.h` and `boot_loaders.h` |
-| `filesystems/` | Retained EFI filesystem driver implementations and build profiles |
+| `filesystems/` | Retained independent EFI filesystem drivers, with format-private declarations and layouts consolidated into their owning readers |
 | `boot/common_v2_*` | Additive freestanding ELF loader, ABI, trust, storage, namespace and UEFI volume adapters |
 | `EfiLib/`, `libeg/`, `gzip/`, `mok/` | Firmware support, graphics, decompression and security-related integration |
 | `include/`, `icons/`, `fonts/`, `banners/`, `keys/` | Shared headers and bundled resources |

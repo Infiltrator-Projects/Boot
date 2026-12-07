@@ -10,8 +10,143 @@
 #include "fsw_efi.h"
 #include "fsw_core.h"
 #ifdef __MAKEWITH_GNUEFI
-#include "edk2/DriverBinding.h"
-#include "edk2/ComponentName.h"
+/*
+ * BOOT / EFI driver binding API
+ *
+ * EDK-compatible EFI Driver Binding protocol interface used by filesystem
+ * drivers.
+ *
+ * The callbacks may install or uninstall controller protocols; these are
+ * firmware-visible changes with strict handle/lifetime semantics.
+ */
+
+#ifndef _EFI_DRIVER_BINDING_H_
+#define _EFI_DRIVER_BINDING_H_
+
+#include <efidevp.h>
+
+#define BOOT_EFI_DRIVER_BINDING_PROTOCOL_GUID \
+  { \
+    0x18a031ab, 0xb443, 0x4d1a, {0xa5, 0xc0, 0xc, 0x9, 0x26, 0x1e, 0x9f, 0x71} \
+  }
+
+#define EFI_FORWARD_DECLARATION(x) typedef struct _##x x
+
+EFI_FORWARD_DECLARATION (BOOT_EFI_DRIVER_BINDING_PROTOCOL);
+
+#pragma pack(1)
+
+typedef struct {
+  UINT8 Type;        
+
+  UINT8 SubType;     
+
+  UINT8 Length[2];   
+
+} BOOT_EFI_DEVICE_PATH_PROTOCOL;
+
+#pragma pack()
+/*
+ * Supported is the probe stage. Start establishes the controller binding and
+ * publishes the per-volume filesystem protocol. Stop withdraws that interface
+ * before freeing the state embedded around it.
+ */
+typedef
+EFI_STATUS
+(EFI_FUNCTION EFIAPI *EFI_DRIVER_BINDING_SUPPORTED) (
+  IN BOOT_EFI_DRIVER_BINDING_PROTOCOL            * This,
+  IN EFI_HANDLE                             ControllerHandle,
+  IN BOOT_EFI_DEVICE_PATH_PROTOCOL               * RemainingDevicePath OPTIONAL
+  )
+
+;
+
+typedef
+EFI_STATUS
+(EFI_FUNCTION EFIAPI *EFI_DRIVER_BINDING_START) (
+  IN BOOT_EFI_DRIVER_BINDING_PROTOCOL            * This,
+  IN EFI_HANDLE                             ControllerHandle,
+  IN BOOT_EFI_DEVICE_PATH_PROTOCOL               * RemainingDevicePath OPTIONAL
+  )
+
+;
+
+typedef
+EFI_STATUS
+(EFI_FUNCTION EFIAPI *EFI_DRIVER_BINDING_STOP) (
+  IN BOOT_EFI_DRIVER_BINDING_PROTOCOL            * This,
+  IN  EFI_HANDLE                            ControllerHandle,
+  IN  UINTN                                 NumberOfChildren,
+  IN  EFI_HANDLE                            * ChildHandleBuffer
+  )
+
+;
+
+struct _BOOT_EFI_DRIVER_BINDING_PROTOCOL {
+  EFI_DRIVER_BINDING_SUPPORTED  Supported;
+  EFI_DRIVER_BINDING_START      Start;
+  EFI_DRIVER_BINDING_STOP       Stop;
+  UINT32                        Version;
+  EFI_HANDLE                    ImageHandle;
+  EFI_HANDLE                    DriverBindingHandle;
+};
+
+extern EFI_GUID gEfiDriverBindingProtocolGuid;
+
+#endif
+/*
+ * BOOT / EFI component naming
+ *
+ * EDK driver component-name protocol interfaces used for filesystem driver
+ * identity.
+ *
+ * Strings describe the controller/driver; names are not evidence of
+ * successful mount or authenticated image loading.
+ */
+
+#ifndef __BOOT_EFI_COMPONENT_NAME_H__
+#define __BOOT_EFI_COMPONENT_NAME_H__
+
+#define BOOT_EFI_COMPONENT_NAME_PROTOCOL_GUID \
+  { \
+    0x107a772c, 0xd5e1, 0x11d4, {0x9a, 0x46, 0x0, 0x90, 0x27, 0x3f, 0xc1, 0x4d } \
+  }
+
+typedef struct _BOOT_EFI_COMPONENT_NAME_PROTOCOL  BOOT_EFI_COMPONENT_NAME_PROTOCOL;
+
+/*
+ * DriverName receives a pointer to text owned by the driver. The FSW
+ * implementation selects its compiled-in name for the three-letter language
+ * code eng and returns EFI_UNSUPPORTED for other requests.
+ */
+typedef
+EFI_STATUS
+(EFI_FUNCTION EFIAPI *BOOT_EFI_COMPONENT_NAME_GET_DRIVER_NAME)(
+  IN BOOT_EFI_COMPONENT_NAME_PROTOCOL    *This,
+  IN  CHAR8                                *Language,
+  OUT CHAR16                               **DriverName
+  );
+
+typedef
+EFI_STATUS
+(EFI_FUNCTION EFIAPI *BOOT_EFI_COMPONENT_NAME_GET_CONTROLLER_NAME)(
+  IN  BOOT_EFI_COMPONENT_NAME_PROTOCOL                      *This,
+  IN  EFI_HANDLE                                              ControllerHandle,
+  IN  EFI_HANDLE                                              ChildHandle        OPTIONAL,
+  IN  CHAR8                                                   *Language,
+  OUT CHAR16                                                  **ControllerName
+  );
+
+struct _BOOT_EFI_COMPONENT_NAME_PROTOCOL {
+  BOOT_EFI_COMPONENT_NAME_GET_DRIVER_NAME      GetDriverName;
+  BOOT_EFI_COMPONENT_NAME_GET_CONTROLLER_NAME  GetControllerName;
+
+  CHAR8                                   *SupportedLanguages;
+};
+
+extern EFI_GUID gEfiComponentNameProtocolGuid;
+
+#endif
 #define gMyEfiSimpleFileSystemProtocolGuid FileSystemProtocol
 #else
 #define BOOT_EFI_DRIVER_BINDING_PROTOCOL EFI_DRIVER_BINDING_PROTOCOL
@@ -1098,4 +1233,108 @@ EFI_STATUS fsw_efi_dnode_fill_FileInfo(IN FSW_VOLUME_DATA *Volume,
     Print(L"...returning '%s'\n", FileInfo->FileName);
 #endif
     return EFI_SUCCESS;
+}
+
+/*
+ * BOOT / EFI filesystem utilities
+ *
+ * String and timestamp conversion helpers for EFI filesystem protocol
+ * metadata.
+ *
+ * EFI_TIME and CHAR16 fields have fixed public layout and cannot be
+ * populated by treating POSIX time or on-disk string encodings as native.
+ */
+
+#include "fsw_efi.h"
+
+#define SECSPERMIN      60
+#define MINSPERHOUR     60
+#define HOURSPERDAY     24
+#define DAYSPERWEEK     7
+#define DAYSPERNYEAR    365
+#define DAYSPERLYEAR    366
+#define SECSPERHOUR     (SECSPERMIN * MINSPERHOUR)
+#define SECSPERDAY      ((long) SECSPERHOUR * HOURSPERDAY)
+#define MONSPERYEAR     12
+
+#define EPOCH_YEAR      1970
+#define EPOCH_WDAY      TM_THURSDAY
+
+#define isleap(y) (((y) % 4) == 0 && (((y) % 100) != 0 || ((y) % 400) == 0))
+#define LEAPS_THRU_END_OF(y)    ((y) / 4 - (y) / 100 + (y) / 400)
+
+static const int mon_lengths[2][MONSPERYEAR] = {
+    { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 },
+    { 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
+};
+static const int year_lengths[2] = {
+    DAYSPERNYEAR, DAYSPERLYEAR
+};
+
+/*
+ * Maps integer time data to EFI_TIME fields. Calendar range and epoch
+ * assumptions must not be confused with the source filesystem's timestamps.
+ */
+VOID fsw_efi_decode_time(OUT EFI_TIME *EfiTime, IN UINT32 UnixTime)
+{
+    long        days, rem;
+    int         y, newy, yleap;
+    const int   *ip;
+
+    ZeroMem(EfiTime, sizeof(EFI_TIME));
+
+    days = UnixTime / SECSPERDAY;
+    rem = UnixTime % SECSPERDAY;
+
+    EfiTime->Hour = (UINT8) (rem / SECSPERHOUR);
+    rem = rem % SECSPERHOUR;
+    EfiTime->Minute = (UINT8) (rem / SECSPERMIN);
+    EfiTime->Second = (UINT8) (rem % SECSPERMIN);
+
+    y = EPOCH_YEAR;
+    while (days < 0 || days >= (long) year_lengths[yleap = isleap(y)]) {
+        newy = y + days / DAYSPERNYEAR;
+        if (days < 0)
+            --newy;
+        days -= (newy - y) * DAYSPERNYEAR +
+            LEAPS_THRU_END_OF(newy - 1) -
+            LEAPS_THRU_END_OF(y - 1);
+        y = newy;
+    }
+    EfiTime->Year = (UINT16)y;
+    ip = mon_lengths[yleap];
+    for (EfiTime->Month = 0; days >= (long) ip[EfiTime->Month]; ++(EfiTime->Month))
+        days = days - (long) ip[EfiTime->Month];
+    EfiTime->Month++;   
+    EfiTime->Day = (UINT8) (days + 1);
+}
+
+/*
+ * Return the byte capacity required for a NUL-terminated UTF-16 EFI
+ * name. FSW string length is counted in code units, whereas UEFI
+ * buffer negotiation and allocations use bytes.
+ */
+UINTN fsw_efi_strsize(struct fsw_string *s)
+{
+    if (s->type == FSW_STRING_TYPE_EMPTY)
+        return sizeof(CHAR16);
+    return (s->len + 1) * sizeof(CHAR16);
+}
+
+/*
+ * The EFI host requests UTF-16 when constructing the FSW volume. CopyMem
+ * below therefore copies already-converted bytes. An unexpected encoding
+ * produces an empty string.
+ */
+VOID fsw_efi_strcpy(CHAR16 *Dest, struct fsw_string *src)
+{
+    if ((src->type == FSW_STRING_TYPE_EMPTY) | (src->size == 0)) {
+        Dest[0] = 0;
+    } else if (src->type == FSW_STRING_TYPE_UTF16) {
+        boot_call3_wrapper(gBS->CopyMem, Dest, src->data, src->size);
+        Dest[src->len] = 0;
+    } else {
+
+        Dest[0] = 0;
+    }
 }

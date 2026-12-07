@@ -18,7 +18,6 @@
   fsw_ext2.c
   fsw_core.c
   fsw_lib.c
-  fsw_efi_lib.c
 
 [Packages]
   MdePkg/MdePkg.dec

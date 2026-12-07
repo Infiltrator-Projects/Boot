@@ -28,8 +28,8 @@ The core interfaces are grouped into `boot_services.h` (firmware, storage, strin
 | Source | Responsibility |
 | --- | --- |
 | `boot/main.c` | BOOT lifecycle, initialisation, interface orchestration and main event loop |
-| `boot/config.c`, `boot/config.h` | Configuration-file parsing and runtime selection settings |
-| `boot/scan.c`, `boot/scan.h` | Volume/loader discovery, default icon choice, fallback handling and menu entries |
+| `boot/config.c`, `boot/boot_loaders.h` | Configuration-file parsing and runtime selection settings |
+| `boot/scan.c`, `boot/boot_loaders.h` | Volume/loader discovery, default icon choice, fallback handling and menu entries |
 | `boot/menu.c`, `boot/screen.c`, `boot/pointer.c` | Firmware UI, selection, graphics/text display and user input |
 | `boot/launch_efi.c` | EFI image validation/launch path and filesystem-driver connection during EFI handoff |
 | `boot/linux.c` | Linux EFI-stub kernel-specific boot discovery and option handling |
@@ -44,6 +44,8 @@ The core interfaces are grouped into `boot_services.h` (firmware, storage, strin
 The current codebase originated from the original upstream boot-manager implementation. It retains its discovery, menu and EFI filesystem mechanisms; no documentation should claim that those mechanisms were replaced by a new universal boot engine during the recent cleanup. Conversely, the operational history of an upstream boot manager is not transferable hardware certification for BOOT after changes in loader defaults, drivers, build profiles or installer behaviour. The meaningful compatibility claim is limited to the exact paths and environments actually exercised.
 
 ## Volume discovery and filesystem-driver contract
+
+Filesystem-private definitions and on-disk layouts now reside in their owning C files. The shared EFI bridge includes its time/string conversion helpers, and the platform-specific base declarations retain their original conditional compilation. Shim and security-policy callbacks share `mok/mok.c`; the EFI file utility remains separate. These are source-layout changes, not a new filesystem ABI or a change to the six independent EFI driver outputs.
 
 UEFI firmware exposes device handles and protocols. BOOT performs firmware-stage discovery and uses EFI filesystem drivers to make additional volumes readable. The GNU-EFI make target builds the EFI application and the EXT2, EXT4, ReiserFS, ISO 9660, HFS-family and Btrfs drivers as separately built `*_x64.efi` files. The native installer requires each of these drivers and installs them beneath BOOT's own `drivers_x64/` folder.
 
@@ -340,7 +342,7 @@ Evidence and remaining regressions are listed in [Validation](VALIDATION.md).
 
 ## Commentary and implementation evidence boundaries
 
-The maintained interface headers describe the ownership and side effects that a caller must understand before invoking a firmware routine. [Loader discovery](../boot/scan.h) distinguishes menu population from execution, but the network discovery path may invoke an EFI child during scanning; treating every scan as passive would be incorrect. [Volume and directory interfaces](../boot/lib.h) distinguish a recognised volume from an open firmware filesystem, document the directory iterator's short-lived entry buffers, and call out the existing `FindVolumeAndFilename` output-ownership trap. These contracts document present code rather than silently changing it.
+The maintained interface headers describe the ownership and side effects that a caller must understand before invoking a firmware routine. [Loader discovery](../boot/boot_loaders.h) distinguishes menu population from execution, but the network discovery path may invoke an EFI child during scanning; treating every scan as passive would be incorrect. [Volume and directory interfaces](../boot/boot_services.h) distinguish a recognised volume from an open firmware filesystem, document the directory iterator's short-lived entry buffers, and call out the existing `FindVolumeAndFilename` output-ownership trap. These contracts document present code rather than silently changing it.
 
 [Boot-variable compatibility declarations](../EfiLib/GenericBdsLib.h) distinguish parsing, controller connection and persistent firmware-variable mutation. [Device-path formatting](../EfiLib/DevicePath.c) reports diagnostic strings but has no independently bounded source length in its fallback walker. [The additional NTFS reader](../filesystems/fsw_ntfs.c) documents low-level on-disk offsets, MFT and index traversal and current validation limitations; it is not among the six default installed drivers.
 
