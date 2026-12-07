@@ -95,7 +95,7 @@ Automatic `.github/workflows/boot.yml` builds, packages and publishes BOOT. `.gi
 ## Font-file provenance, verification and firmware rasterisation
 
 The published font inventory contains 23 MB/Daimler TrueType files with
-a `fonts/SHA256SUMS` manifest. The native and generic installation
+a `resources/fonts/SHA256SUMS` manifest. The native and generic installation
 paths check that manifest and the 23-file inventory before installing.
 This is a packaging integrity condition, not a runtime cryptographic
 attestation inside the UEFI text renderer.

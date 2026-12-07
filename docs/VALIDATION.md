@@ -28,7 +28,7 @@ The subsequent comment-only source revisions do not themselves supply additional
 
 ### Native build
 
-The top-level `Makefile` calls the required GNU-EFI library, BOOT executable and filesystem driver targets. The CI build verifies `src/core/boot_x64.efi` and each of `ext2`, `ext4`, `reiserfs`, `iso9660`, `hfs` and `btrfs` in `drivers_x64/`. The manual regression workflow also exercises a CPU-native flag configuration in a disposable build environment. A successful compile provides **binary-format and link evidence**, not a runtime filesystem read proof.
+The top-level `Makefile` calls the required GNU-EFI library, BOOT executable and filesystem driver targets. The CI build verifies `src/core/boot_x64.efi` and each of `ext2`, `ext4`, `reiserfs`, `iso9660`, `hfs` and `btrfs` in `src/drivers_x64/`. The manual regression workflow also exercises a CPU-native flag configuration in a disposable build environment. A successful compile provides **binary-format and link evidence**, not a runtime filesystem read proof.
 
 ### Release integrity
 
@@ -623,7 +623,7 @@ invoke external tools and mutate firmware or disks only when actually run.
 | `src/filesystems/reiserfs.inf` | 0 | EDK build descriptor |
 | `src/filesystems/test/Makefile` | 0 | Build recipe |
 | `src/filesystems/test/README` | 0 | Configuration/data |
-| `fonts/SHA256SUMS` | 0 | Font hash manifest |
+| `resources/fonts/SHA256SUMS` | 0 | Font hash manifest |
 | `src/compression/Makefile` | 0 | Build recipe |
 | `src/graphics/Makefile` | 0 | Build recipe |
 | `src/security/Makefile` | 0 | Build recipe |

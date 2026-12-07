@@ -39,6 +39,7 @@ jobs:
         shell: bash
         run: |
 
+          test "$(git ls-tree --name-only HEAD | LC_ALL=C sort | paste -sd, -)" = '.github,Makefile,README.md,docs,packaging,resources,src,tests'
           test -s resources/themes/boot-logo.png
           test -s resources/themes/boot-luxury.png
           test -s resources/themes/boot-mark.png

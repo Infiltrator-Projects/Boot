@@ -1,7 +1,5 @@
 # BOOT
 
-## Repository layout
-
 The root contains only `.github/`, `src/`, `resources/`, `packaging/`, `docs/`, `tests/`, `Makefile` and `README.md`. Source units are grouped by purpose under `src/`: `core`, `efi`, `filesystems`, `graphics`, `compression`, `security` and `include`. Assets are grouped under `resources/`; the native installer, Debian packaging, default configuration, SBAT definitions and maintenance utilities live in `packaging/`. The on-ESP layout and release artifact names are unchanged.
 
 BOOT is the UEFI boot manager supplied by **InfiltratorOS**. It is intended to discover and start every supported operating system installed on a computer, not to make InfiltratorOS exclusive and not to remove other operating systems or their firmware boot entries.
@@ -14,7 +12,7 @@ The present source is a BOOT-branded UEFI application descended from an establis
 
 The standard AMD64 release build produces `src/core/boot_x64.efi` and six PE/COFF EFI filesystem drivers: EXT2, EXT4, ReiserFS, ISO 9660, HFS-family and Btrfs. Drivers are built from `src/filesystems/` and installed under BOOT's dedicated `drivers_x64/` directory. BOOT retains all six existing EFI filesystem drivers. Common V2 freestanding AMD64 ELF `.so` modules are an additional, independently managed filesystem path, not a replacement for the EFI drivers. Existing readable EFI volumes retain precedence. BOOT itself discovers, authenticates, maps and mounts eligible modules at runtime; the filesystem projects own module implementation and deployment.
 
-Both published installer paths compile the additional Common V2 loader against a pinned [Libraries](https://github.com/Infiltrator-Projects/Libraries) ABI header. The loader accepts qualified freestanding ELF payloads placed in `/EFI/InfiltratorOS/BOOT/drivers_x64/` by independent filesystem installers. A hosted Linux `.so` is not directly executable; a compatible firmware payload and explicit platform trust enrollment are required. BOOT supplies read-only UEFI Simple File System access through the same OS discovery and launch path. See [Common V2 development and evidence](docs/COMMON_V2_DEVELOPMENT.md) for qualification limits.
+Both published installer paths include the additional Common V2 loader against a pinned [Libraries](https://github.com/Infiltrator-Projects/Libraries) ABI header. The loader accepts qualified freestanding ELF payloads placed in `/EFI/InfiltratorOS/BOOT/drivers_x64/` by independent filesystem installers. A hosted Linux `.so` is not directly executable; a compatible firmware payload and explicit platform trust enrollment are required. BOOT supplies read-only UEFI Simple File System access through the same OS discovery and launch path. See [Common V2 development and evidence](docs/COMMON_V2_DEVELOPMENT.md) for qualification limits.
 
 The default configuration in `packaging/boot.conf-sample` hides GRUB's `grubx64.efi` and the standard EFI fallback loader from BOOT's graphical list, while leaving those files and their independent firmware boot paths in place. It prefers a directly discovered `vmlinuz` kernel when available. These display rules do not limit scanning to a particular number of installed operating systems.
 
@@ -30,7 +28,8 @@ BOOT ships the official InfiltratorOS artwork only. Its PNG/JPEG theme files are
 | `src/filesystems/` | Retained independent EFI filesystem drivers, with format-private declarations and layouts consolidated into their owning readers |
 | `src/core/common_v2_*` | Additive freestanding ELF loader, ABI, trust, storage, namespace and UEFI volume adapters |
 | `src/efi/`, `src/graphics/`, `src/compression/`, `src/security/` | Firmware support, graphics, decompression and security-related integration |
-| `src/include/`, `icons/`, `fonts/`, `banners/`, `keys/` | Shared headers and bundled resources |
+| `src/include/` | Shared firmware headers |
+| `resources/` | Bundled icons, fonts, banners, themes and certificates |
 | `packaging/boot-native-installer.run` | Sole native source-build-and-install program for the published AMD64 `.run` |
 | `packaging/` | Generic `.deb` installer and source-pinned native `.run` creation/verification |
 | `tests/` | Disposable installation, NVRAM and OVMF checks |
