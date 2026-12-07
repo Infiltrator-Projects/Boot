@@ -114,4 +114,7 @@ void boot_v2_sha256(const void *,size_t,uint8_t digest[32]);
  * and a valid revocation database does not. Unknown signature types are
  * not interpreted as raw SHA-256 hashes. Malformed lists reject entirely. */
 int boot_v2_trust_digest(const void *,size_t,const void *,size_t,const uint8_t[32]);
+int boot_v2_digest_not_revoked(const void *,size_t,const uint8_t[32]);
+int boot_v2_split_signature(const void *,size_t,size_t *,const void **,size_t *);
+int boot_v2_signature_matches(const void *,size_t,const uint8_t[32]);
 #endif

@@ -460,3 +460,42 @@ int boot_v2_trust_digest(const void *db,size_t dbn,const void *dbx,size_t dbxn,c
     if(!digest || database(db,dbn,digest)!=1 || database(dbx,dbxn,digest)!=0) return -1;
     return 0;
 }
+
+/* A canonical signed PE envelope binds the exact ELF bytes to the existing
+ * EFI/shim signing identity. The envelope is data and is never executed. */
+int boot_v2_digest_not_revoked(const void *dbx,size_t n,const uint8_t digest[32])
+{
+    return digest&&n&&database(dbx,n,digest)==0?0:-1;
+}
+int boot_v2_signature_matches(const void *buffer,size_t n,const uint8_t digest[32])
+{
+    static const uint8_t expected[1024]={[0]=0x4d,[1]=0x5a,[60]=0x80,[128]=0x50,[129]=0x45,[132]=0x64,[133]=0x86,[134]=0x1,[148]=0xf0,[150]=0x22,[152]=0xb,[153]=0x2,[157]=0x2,[169]=0x10,[173]=0x10,[178]=0x40,[185]=0x10,[189]=0x2,[209]=0x20,[213]=0x2,[220]=0xa,[226]=0x10,[233]=0x10,[242]=0x10,[249]=0x10,[260]=0x10,[392]=0x2e,[393]=0x74,[394]=0x65,[395]=0x78,[396]=0x74,[400]=0x40,[405]=0x10,[409]=0x2,[413]=0x2,[428]=0x20,[431]=0x60,[512]=0x48,[513]=0xb8,[514]=0x3,[521]=0x80,[522]=0xc3,[528]=0x49,[529]=0x46,[530]=0x53,[531]=0x32,[532]=0x2d,[533]=0x45,[534]=0x4c,[535]=0x46,[536]=0x2d,[537]=0x53,[538]=0x48,[539]=0x41,[540]=0x32,[541]=0x35,[542]=0x36,[543]=0x21};
+    const uint8_t *p=buffer;
+    uint32_t cert;
+    size_t i;
+    if(!p||!digest||n<1040||n>65536||n%8||
+       le32(p+296)!=1024||le32(p+300)!=n-1024)return -1;
+    cert=le32(p+1024);
+    if(cert<9||cert>n-1024||((cert+7U)&~7U)!=n-1024||
+       le32(p+1028)!=0x00020200U)return -1;
+    for(i=1024+cert;i<n;++i)if(p[i])return -1;
+    for(i=0;i<1024;++i){
+        if((i>=216&&i<220)||(i>=296&&i<304))continue;
+        if(p[i]!=(i>=544&&i<576?digest[i-544]:expected[i]))return -1;
+    }
+    return 0;
+}
+int boot_v2_split_signature(const void *buffer,size_t n,size_t *elf_bytes,
+                            const void **signature,size_t *signature_bytes)
+{
+    static const uint8_t marker[8]={'I','F','S','V','2','S','I','G'};
+    const uint8_t *p=buffer;uint64_t bytes;
+    if(!p||!n||!elf_bytes||!signature||!signature_bytes)return -1;
+    *elf_bytes=n;*signature=NULL;*signature_bytes=0;
+    if(n<16||!equal(p+n-16,marker,8))return 0;
+    bytes=le32(p+n-8)|((uint64_t)le32(p+n-4)<<32);
+    if(bytes<1040||bytes>65536||bytes>n-16||n-16-bytes<64)return -1;
+    *elf_bytes=n-16-(size_t)bytes;
+    *signature=p+*elf_bytes;*signature_bytes=(size_t)bytes;
+    return 1;
+}

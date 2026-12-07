@@ -69,6 +69,8 @@ static ProviderLoadResult load_provider(EFI_FILE_PROTOCOL *dir,EFI_FILE_INFO *en
 {
     BootV2Provider *p;
     UINTN n;
+    size_t elf_bytes;
+    BootV2TrustContext trust={0};
     VOID *data;
     EFI_STATUS memstatus;
     int mapped,inspected;
@@ -78,7 +80,7 @@ static ProviderLoadResult load_provider(EFI_FILE_PROTOCOL *dir,EFI_FILE_INFO *en
     if(!p)return PROVIDER_STOP;
     for(UINTN i=0;id[i];i++)p->id[i]=id[i];
 
-    memstatus=BootV2UefiMemoryInit(&p->memory,NULL,BootV2Authenticate);
+    memstatus=BootV2UefiMemoryInit(&p->memory,&trust,BootV2Authenticate);
     if(memstatus!=EFI_SUCCESS){
         LOG(1,LOG_LINE_NORMAL,L"Common V2 unavailable: memory allocation backend status %r",memstatus);
         FreePool(p);
@@ -96,7 +98,12 @@ static ProviderLoadResult load_provider(EFI_FILE_PROTOCOL *dir,EFI_FILE_INFO *en
         return PROVIDER_SKIP;
     }
 
-    mapped=boot_v2_elf_load(&p->memory.host,data,n,&p->image);
+    if(boot_v2_split_signature(data,n,&elf_bytes,&trust.signature,&trust.signature_bytes)<0){
+        LOG(1,LOG_LINE_NORMAL,L"Common V2 malformed module signature: %s",entry->FileName);
+        FreePool(data);FreePool(p);return PROVIDER_SKIP;
+    }
+    mapped=boot_v2_elf_load(&p->memory.host,data,elf_bytes,&p->image);
+    p->memory.memory.trust_context=NULL;
     inspected=mapped?
         IFS_FS_INVALID:boot_v2_module_inspect(&p->image,p->id,&p->module);
     FreePool(data);

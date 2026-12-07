@@ -29,9 +29,11 @@ typedef struct {
 EFI_STATUS BootV2UefiStorageInit(BootV2UefiStorage *, EFI_HANDLE);
 VOID BootV2UefiStorageClose(BootV2UefiStorage *);
 
-/* Authenticate an exact ELF SHA-256 digest using explicitly enrolled
- * firmware db hash entries, with dbx taking precedence. Never trusts a
- * companion checksum, an unverified MOK file, or Setup Mode variables. */
+/* Native modules can carry a signed digest using the existing shim identity. */
+typedef struct {
+    const void *signature;
+    size_t signature_bytes;
+} BootV2TrustContext;
 int BootV2Authenticate(VOID *,const void *,size_t);
 
 typedef struct BootV2Provider {

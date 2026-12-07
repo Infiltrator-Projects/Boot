@@ -2,6 +2,7 @@
 #include "common_v2_internal.h"
 #include <efilib.h>
 #include "../include/boot_call_wrapper.h"
+#include "../security/mok.h"
 
 /* Standard UEFI page allocation. No optional memory-attribute protocol.
  * The ELF core validates its own segment flags and relocation boundaries;
@@ -85,10 +86,10 @@ static int read_db(CHAR16 *name,VOID **out,UINTN *bytes)
     }
     *out=p;*bytes=n;return 0;
 }
-int BootV2Authenticate(VOID *unused,const void *data,size_t bytes)
+int BootV2Authenticate(VOID *context,const void *data,size_t bytes)
 {
     VOID *db=NULL,*dbx=NULL; UINTN n=0,xn=0; uint8_t digest[32]; int rc=-1;
-    (void)unused;
+    const BootV2TrustContext *trust=context;
     UINT8 secure=0; UINTN sn=sizeof(secure);
     EFI_STATUS s;
     if(!data || !bytes || bytes>64U*1024U*1024U)return -1;
@@ -99,9 +100,18 @@ int BootV2Authenticate(VOID *unused,const void *data,size_t bytes)
     if(s!=EFI_SUCCESS||sn!=sizeof(secure)||secure>1)return -1;
     if(!secure)return 0;
     if(!user_mode())return -1;
-    if(read_db(L"db",&db,&n) || read_db(L"dbx",&dbx,&xn)) goto out;
+    if(read_db(L"dbx",&dbx,&xn))goto out;
     boot_v2_sha256(data,bytes,digest);
-    if(user_mode()) rc=boot_v2_trust_digest(db,n,dbx,xn,digest);
+    if(trust&&trust->signature){
+        EFI_GUID owner=SHIM_LOCK_GUID;
+        UINT8 disabled=0;UINTN dn=1;
+        s=boot_call5_wrapper(RT->GetVariable,L"MokSBStateRT",&owner,NULL,&dn,&disabled);
+        if((s==EFI_NOT_FOUND||(s==EFI_SUCCESS&&dn==1&&disabled==0))&&
+           !boot_v2_digest_not_revoked(dbx,xn,digest)&&
+           !boot_v2_signature_matches(trust->signature,trust->signature_bytes,digest)&&
+           ShimValidate((VOID *)trust->signature,(UINT32)trust->signature_bytes)&&user_mode())rc=0;
+    }else if(!read_db(L"db",&db,&n)&&user_mode())
+        rc=boot_v2_trust_digest(db,n,dbx,xn,digest);
 out:
     if(db) FreePool(db);
     if(dbx) FreePool(dbx);
