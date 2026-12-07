@@ -2,6 +2,11 @@
 
 This file records changes supported by repository commits and existing release qualification. Version labels are assigned by GitHub Actions; a document-only commit does not itself establish a new functional boot capability.
 
+## 2026-12-07 — BOOT core source consolidation
+
+- Grouped twenty small core headers into three subsystem interfaces and combined four closely related implementation pairs. Existing EFI drivers, Common V2 support and regression tests remain.
+- Qualification requires the exact consolidated revision; no new physical hardware claim.
+
 ## 2026-12-07 — Common V2 source consolidation
 
 - Consolidated 23 C/header files into nine, with the original algorithm bodies retained and build/test references adjusted. The six EFI drivers and their precedence remain unchanged.

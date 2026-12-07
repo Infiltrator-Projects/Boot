@@ -11,7 +11,7 @@
 #include "../include/boot_call_wrapper.h"
 
 #include "simple_file.h"
-#include "../boot/lib.h"
+#include "../boot/boot_services.h"
 
 static EFI_GUID IMAGE_PROTOCOL = LOADED_IMAGE_PROTOCOL;
 static EFI_GUID SIMPLE_FS_PROTOCOL = SIMPLE_FILE_SYSTEM_PROTOCOL;

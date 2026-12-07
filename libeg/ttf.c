@@ -9,7 +9,7 @@
 
 #include "libegint.h"
 #include "../boot/global.h"
-#include "../boot/log.h"
+#include "../boot/boot_services.h"
 #include <stddef.h>
 
 #define MB_FONT_COUNT 23

@@ -10,15 +10,9 @@
  */
 
 #include "global.h"
-#include "lib.h"
-#include "icns.h"
-#include "log.h"
-#include "menu.h"
-#include "config.h"
-#include "screen.h"
-#include "apple.h"
-#include "mystrings.h"
-#include "scan.h"
+#include "boot_services.h"
+#include "boot_ui.h"
+#include "boot_loaders.h"
 #include "../include/boot_call_wrapper.h"
 #include "../mok/mok.h"
 

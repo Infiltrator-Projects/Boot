@@ -12,19 +12,14 @@
 
 #pragma pack(0)
 #include "global.h"
-#include "lib.h"
+#include "boot_services.h"
 #ifdef BOOT_COMMON_V2
 #include "common_v2_internal.h"
 #endif
-#include "icns.h"
-#include "screen.h"
+#include "boot_ui.h"
 #include "../include/boot_call_wrapper.h"
 #include "../include/RemovableMedia.h"
-#include "gpt.h"
-#include "config.h"
-#include "driver_support.h"
-#include "log.h"
-#include "mystrings.h"
+#include "boot_loaders.h"
 
 #ifdef __MAKEWITH_GNUEFI
 #define EfiReallocatePool ReallocatePool

@@ -10,8 +10,8 @@
 #include "global.h"
 #include "mok.h"
 #include "../include/boot_call_wrapper.h"
-#include "../boot/lib.h"
-#include "../boot/screen.h"
+#include "../boot/boot_services.h"
+#include "../boot/boot_ui.h"
 
 /**
  * Read SecureBoot and SetupMode in the EFI global variable namespace. SecureBoot

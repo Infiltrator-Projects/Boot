@@ -8,8 +8,8 @@
  */
 
 #include "global.h"
-#include "../boot/screen.h"
-#include "../boot/lib.h"
+#include "../boot/boot_ui.h"
+#include "../boot/boot_services.h"
 #include "lodepng.h"
 
 /*

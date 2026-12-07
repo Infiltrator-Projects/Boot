@@ -2,7 +2,7 @@
 #include "common_v2_internal.h"
 #include <efilib.h>
 #include "global.h"
-#include "log.h"
+#include "boot_services.h"
 #include "../include/boot_call_wrapper.h"
 
 /* uefi storage */

@@ -14,18 +14,11 @@
  */
 
 #include "global.h"
-#include "screen.h"
-#include "lib.h"
-#include "log.h"
-#include "menu.h"
-#include "theme.h"
-#include "config.h"
+#include "boot_ui.h"
+#include "boot_services.h"
+#include "boot_loaders.h"
 #include "libeg.h"
 #include "libegint.h"
-#include "line_edit.h"
-#include "mystrings.h"
-#include "icns.h"
-#include "scan.h"
 #include "../include/boot_call_wrapper.h"
 
 #include "../include/egemb_back_selected_small.h"

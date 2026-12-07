@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 #include "common_v2_internal.h"
-#include "lib.h"
-#include "log.h"
+#include "boot_services.h"
 #include "../include/boot_call_wrapper.h"
 
 /* discovery */

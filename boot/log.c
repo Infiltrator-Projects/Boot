@@ -5,15 +5,11 @@
  * firmware protocols; log I/O is best-effort and never substitutes for the
  * EFI_STATUS of the logged operation.
  */
-
-#include "log.h"
+#include "boot_services.h"
 #include "global.h"
-#include "install.h"
-#include "lib.h"
-#include "mystrings.h"
+#include "boot_loaders.h"
 #include "../include/boot_call_wrapper.h"
-#include "screen.h"
-#include "menu.h"
+#include "boot_ui.h"
 
 EFI_FILE_HANDLE  gLogHandle;
 CHAR16           *gLogTemp = NULL;

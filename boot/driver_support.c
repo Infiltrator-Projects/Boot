@@ -8,15 +8,10 @@
  * binding its image. A successful discovery count is not proof of a readable
  * mounted volume.
  */
-
-#include "driver_support.h"
-#include "lib.h"
-#include "mystrings.h"
-#include "screen.h"
-#include "launch_efi.h"
-#include "log.h"
+#include "boot_services.h"
+#include "boot_ui.h"
+#include "boot_loaders.h"
 #include "../include/boot_call_wrapper.h"
-#include "lvm2.h"
 
 /* Use exactly the same EFI Driver Binding ABI as the compiled filesystem
  * drivers. GNU-EFI keeps the interface in the filesystem bridge header. */

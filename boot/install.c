@@ -10,12 +10,9 @@
  */
 
 #include "global.h"
-#include "lib.h"
-#include "screen.h"
-#include "install.h"
-#include "log.h"
-#include "menu.h"
-#include "mystrings.h"
+#include "boot_services.h"
+#include "boot_ui.h"
+#include "boot_loaders.h"
 #include "../include/boot_call_wrapper.h"
 #include "../include/Handle.h"
 

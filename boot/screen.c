@@ -9,14 +9,10 @@
  */
 
 #include "global.h"
-#include "screen.h"
-#include "theme.h"
-#include "config.h"
+#include "boot_ui.h"
+#include "boot_loaders.h"
 #include "libegint.h"
-#include "lib.h"
-#include "menu.h"
-#include "mystrings.h"
-#include "log.h"
+#include "boot_services.h"
 #include "../include/boot_call_wrapper.h"
 
 #include "../include/egemb_boot_banner.h"

@@ -6,9 +6,8 @@
  * rather than Unicode collation.
  */
 
-#include "mystrings.h"
-#include "lib.h"
-#include "screen.h"
+#include "boot_services.h"
+#include "boot_ui.h"
 #include "../include/boot_call_wrapper.h"
 
 /* Fold only ASCII letters. Clearing bit 5 unconditionally conflates

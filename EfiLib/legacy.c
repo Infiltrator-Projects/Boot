@@ -20,7 +20,7 @@
 #include "legacy.h"
 #include "GenericBdsLib.h"
 #include "../boot/global.h"
-#include "../boot/lib.h"
+#include "../boot/boot_services.h"
 #include "../include/boot_call_wrapper.h"
 
 BOOT_OPTION_BBS_MAPPING  *mBootOptionBbsMapping     = NULL;

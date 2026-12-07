@@ -10,13 +10,9 @@
  */
 
 #include "global.h"
-#include "config.h"
-#include "lib.h"
-#include "menu.h"
-#include "mystrings.h"
-#include "linux.h"
-#include "log.h"
-#include "scan.h"
+#include "boot_loaders.h"
+#include "boot_services.h"
+#include "boot_ui.h"
 
 /**
  * Locate an initrd or initramfs beside the selected EFI-stub kernel.

@@ -12,9 +12,7 @@
  */
 
 #include "global.h"
-#include "lib.h"
-#include "log.h"
-#include "driver_support.h"
+#include "boot_services.h"
 #include "../include/boot_call_wrapper.h"
 
 /*

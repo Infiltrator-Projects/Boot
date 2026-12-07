@@ -13,9 +13,8 @@
 
 #include "BdsHelper.h"
 #include "legacy.h"
-#include "mystrings.h"
-#include "../boot/screen.h"
-#include "../boot/lib.h"
+#include "../boot/boot_services.h"
+#include "../boot/boot_ui.h"
 #include "../include/boot_call_wrapper.h"
 
 EFI_GUID gEfiLegacyBootProtocolGuid     = { 0xdb9a1e3d, 0x45cb, 0x4abb, { 0x85, 0x3b, 0xe5, 0x38, 0x7f, 0xdb, 0x2e, 0x2d }};

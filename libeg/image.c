@@ -9,13 +9,13 @@
 
 #include "libegint.h"
 #include "../boot/global.h"
-#include "../boot/lib.h"
-#include "../boot/screen.h"
-#include "../boot/mystrings.h"
+#include "../boot/boot_services.h"
+#include "../boot/boot_ui.h"
+#include "../boot/boot_services.h"
 #include "../include/boot_call_wrapper.h"
 #include "lodepng.h"
 #include "libeg.h"
-#include "log.h"
+#include "../boot/boot_services.h"
 
 #define MAX_FILE_SIZE (1024*1024*1024)
 

@@ -10,17 +10,13 @@
  */
 
 #include "global.h"
-#include "icns.h"
-#include "launch_legacy.h"
-#include "lib.h"
-#include "menu.h"
+#include "boot_ui.h"
+#include "boot_loaders.h"
+#include "boot_services.h"
 #include "../include/boot_call_wrapper.h"
-#include "screen.h"
 #if defined(EFI32) || defined(EFIX64)
 #include "../include/syslinux_mbr.h"
 #endif
-#include "mystrings.h"
-#include "log.h"
 #include "../EfiLib/BdsHelper.h"
 #include "../EfiLib/legacy.h"
 #include "../include/Handle.h"

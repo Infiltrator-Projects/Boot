@@ -31,8 +31,8 @@ LOCAL_LDFLAGS   = -L$(SRCDIR)/../libeg/ -L$(SRCDIR)/../mok/ \
                   -L$(SRCDIR)/../EfiLib/ -L$(SRCDIR)/../gzip
 LOCAL_LIBS      = -leg -lmok -lEfiLib -lgzip
 
-OBJS            = apple.o config.o crc32.o driver_support.o gpt.o icns.o \
-                  install.o launch_efi.o launch_legacy.o lib.o line_edit.o \
+OBJS            = config.o driver_support.o gpt.o \
+                  install.o launch_efi.o launch_legacy.o lib.o \
                   linux.o log.o lvm2.o main.o menu.o mystrings.o pointer.o scan.o \
                   screen.o theme.o
 
@@ -53,6 +53,8 @@ all: $(TARGET)
 # link. The objcopy rule below carries the loaded data and relocation sections
 # forward into the executable firmware image.
 $(filter common_v2%.o,$(OBJS)): common_v2_core.h common_v2.h common_v2_internal.h
+
+$(OBJS): boot_services.h boot_ui.h boot_loaders.h global.h
 
 $(SHLIB_TARGET): $(OBJS)
 	$(LD) $(LOCAL_LDFLAGS) $(GNUEFI_LDFLAGS) $(SUBSYSTEM_LDFLAG) $(OBJS) \

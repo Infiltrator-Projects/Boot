@@ -8,12 +8,12 @@
  */
 
 #include "libegint.h"
-#include "../boot/screen.h"
-#include "../boot/lib.h"
-#include "../boot/mystrings.h"
+#include "../boot/boot_ui.h"
+#include "../boot/boot_services.h"
+#include "../boot/boot_services.h"
 #include "../include/boot_call_wrapper.h"
 #include "libeg.h"
-#include "log.h"
+#include "../boot/boot_services.h"
 #include "../include/Handle.h"
 
 #include <efiUgaDraw.h>

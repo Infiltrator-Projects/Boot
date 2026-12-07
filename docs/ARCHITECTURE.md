@@ -23,6 +23,8 @@ The branch point is visible in the two cases below. [Entry point](../boot/main.c
 
 ## Runtime component ownership
 
+The core interfaces are grouped into `boot_services.h` (firmware, storage, strings and diagnostics), `boot_ui.h` (graphics, menu and input), and `boot_loaders.h` (configuration, OS detection and launch). The original declarations retain their component boundaries and comments. GPT contains its CRC32 implementation; pointer input includes line editing; theme contains icon handling; EFI launch includes Apple platform support. Historical file references in earlier audit ledgers refer to the revisions documented there.
+
 | Source | Responsibility |
 | --- | --- |
 | `boot/main.c` | BOOT lifecycle, initialisation, interface orchestration and main event loop |

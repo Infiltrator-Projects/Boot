@@ -14,25 +14,14 @@
  */
 
 #include "global.h"
-#include "config.h"
-#include "screen.h"
-#include "launch_legacy.h"
-#include "lib.h"
-#include "icns.h"
-#include "install.h"
-#include "menu.h"
+#include "boot_loaders.h"
+#include "boot_ui.h"
+#include "boot_services.h"
 #include "mok.h"
-#include "apple.h"
-#include "mystrings.h"
 #include "security_policy.h"
-#include "driver_support.h"
 #ifdef BOOT_COMMON_V2
 #include "common_v2_internal.h"
 #endif
-#include "lvm2.h"
-#include "launch_efi.h"
-#include "scan.h"
-#include "log.h"
 #include "../include/boot_call_wrapper.h"
 #include "../include/version.h"
 #include "../libeg/efiConsoleControl.h"

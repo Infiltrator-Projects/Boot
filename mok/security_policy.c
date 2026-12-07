@@ -10,7 +10,7 @@
 #include <global.h>
 
 #include "guid.h"
-#include "../boot/lib.h"
+#include "../boot/boot_services.h"
 #include "simple_file.h"
 #include "../include/boot_call_wrapper.h"
 #include "mok.h"
