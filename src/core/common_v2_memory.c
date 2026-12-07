@@ -98,6 +98,14 @@ int boot_v2_memory_host(BootV2Memory *m,const BootV2MemoryBackend *b,void *trust
 
 /* storage */
 static int power2(uint32_t n) { return n && !(n & (n - 1)); }
+/* Read-only Disk I/O needs logical alignment, not physical alignment.
+ * A zero or unusable ratio means only the logical granularity is known. */
+uint32_t boot_v2_read_granularity(uint32_t logical,uint32_t ratio)
+{
+    if(logical<512||logical>65536||!power2(logical))return 0;
+    if(!ratio||!power2(ratio)||ratio>65536U/logical)return logical;
+    return logical*ratio;
+}
 static int valid_geometry(const BootV2Geometry *g)
 {
     return g->present == 1 && g->read_only <= 1 &&

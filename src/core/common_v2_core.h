@@ -97,6 +97,7 @@ typedef struct {
 } BootV2Storage;
 /* Caller retains the backend context and prevents concurrent access until
  * the mounted volume has unmounted and all module allocations are released. */
+uint32_t boot_v2_read_granularity(uint32_t logical,uint32_t ratio);
 int boot_v2_storage_init(BootV2Storage *, const BootV2Backend *, uint32_t maximum_transfer, int want_write);
 void boot_v2_storage_close(BootV2Storage *);
 int boot_v2_storage_read(void *, uint64_t, void *, uint32_t);

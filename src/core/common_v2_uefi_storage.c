@@ -11,10 +11,8 @@ static EFI_GUID disk_guid={0xce345171,0xba0b,0x11d2,{0x8e,0x4f,0x00,0xa0,0xc9,0x
 static EFI_GUID sfs_guid={0x964e5b22,0x6459,0x11d2,{0x8e,0x39,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
 static EFI_GUID path_guid={0x09576e91,0x6d3f,0x11d2,{0x8e,0x39,0x00,0xa0,0xc9,0x69,0x72,0x3b}};
 
-/* UEFI Media Access, Block I/O: revision-2 physical geometry fields are
- * zero on logical partition handles. Resolve the exact parent device path
- * by removing only the last Hard Drive Media Device Path node. Never
- * substitute a guessed sector size, a different disk or a partial match. */
+/* Resolve the exact parent for partition bounds and media identity.
+ * Physical-sector information is optional for read-only Disk I/O. */
 static int parent_geometry(BootV2UefiStorage *v)
 {
     EFI_DEVICE_PATH *path=NULL,*cursor,*remaining;
@@ -61,8 +59,7 @@ static int parent_geometry(BootV2UefiStorage *v)
     if(boot_call3_wrapper(BS->HandleProtocol,parent,&block_guid,(VOID **)&p)!=EFI_SUCCESS||!p||!p->Media)return -1;
     LOG(1,LOG_LINE_NORMAL,L"Common V2 parent: rev=%lx sector=%d ratio=%d last=%lx partition start=%lx size=%lx",p->Revision,p->Media->BlockSize,p->Revision>=0x00020001ULL?p->Media->LogicalBlocksPerPhysicalBlock:0,p->Media->LastBlock,hd.PartitionStart,hd.PartitionSize);
     if(!p->Media->MediaPresent||p->Media->LogicalPartition||
-       p->Revision<0x00020001ULL||p->Media->BlockSize!=v->block->Media->BlockSize||
-       !p->Media->LogicalBlocksPerPhysicalBlock||
+       p->Media->BlockSize!=v->block->Media->BlockSize||
        hd.PartitionStart>p->Media->LastBlock||
        hd.PartitionSize-1>p->Media->LastBlock-hd.PartitionStart)return -1;
     v->parent_handle=parent;v->parent=p;v->parent_media_id=p->Media->MediaId;
@@ -71,15 +68,16 @@ static int parent_geometry(BootV2UefiStorage *v)
     return 0;
 }
 
-/* Revision 2 introduces physical geometry. A zero or missing geometry is
- * unknown, not evidence that physical and logical sectors are identical. */
+/* For this read-only adapter, the ABI's physical-sector field describes
+ * effective read granularity when firmware does not report physical geometry.
+ * No physical alignment or write capability is inferred. */
 static int geometry(void *ctx, BootV2Geometry *out)
 {
     BootV2UefiStorage *v=ctx;
     EFI_BLOCK_IO *block=NULL;
     EFI_DISK_IO *disk=NULL;
     EFI_BLOCK_IO_MEDIA *m;
-    UINT32 ratio;
+    UINT32 ratio,physical;
     EFI_BLOCK_IO *parent=NULL;
     if (!v || !out ||
         EFI_ERROR(boot_call3_wrapper(BS->HandleProtocol,v->handle,&block_guid,(VOID **)&block)) ||
@@ -90,17 +88,18 @@ static int geometry(void *ctx, BootV2Geometry *out)
         if(!v->parent_handle||!v->parent||
            boot_call3_wrapper(BS->HandleProtocol,v->parent_handle,&block_guid,(VOID **)&parent)!=EFI_SUCCESS||
            parent!=v->parent||!parent->Media||!parent->Media->MediaPresent||
-           parent->Media->LogicalPartition||parent->Revision<0x00020001ULL||
+           parent->Media->LogicalPartition||
            parent->Media->MediaId!=v->parent_media_id||parent->Media->LastBlock!=v->parent_last_block||
            parent->Media->BlockSize!=m->BlockSize||
            !v->partition_blocks||v->partition_blocks-1!=m->LastBlock) return -1;
-        ratio=parent->Media->LogicalBlocksPerPhysicalBlock;
+        ratio=parent->Revision>=0x00020001ULL?parent->Media->LogicalBlocksPerPhysicalBlock:0;
     } else {
-        if(v->parent||block->Revision<0x00020001ULL)return -1;
-        ratio=m->LogicalBlocksPerPhysicalBlock;
+        if(v->parent)return -1;
+        ratio=block->Revision>=0x00020001ULL?m->LogicalBlocksPerPhysicalBlock:0;
     }
-    if (!m->BlockSize || !ratio || ratio>65536U/m->BlockSize) return -1;
-    *out=(BootV2Geometry){m->LastBlock,m->MediaId,m->BlockSize,m->BlockSize*ratio,
+    physical=boot_v2_read_granularity(m->BlockSize,ratio);
+    if(!physical)return -1;
+    *out=(BootV2Geometry){m->LastBlock,m->MediaId,m->BlockSize,physical,
                          !!m->MediaPresent,!!m->ReadOnly};
     return 0;
 }
@@ -134,7 +133,7 @@ EFI_STATUS BootV2UefiStorageInit(BootV2UefiStorage *v, EFI_HANDLE handle)
     if (!v->block || !v->block->Media || !v->disk || !v->disk->ReadDisk) return EFI_UNSUPPORTED;
     LOG(1,LOG_LINE_NORMAL,L"Common V2 BlockIO: handle=%lx revision=%lx logical=%d sector=%d last=%lx",(UINT64)(UINTN)handle,v->block->Revision,v->block->Media->LogicalPartition,v->block->Media->BlockSize,v->block->Media->LastBlock);
     if(v->block->Media->LogicalPartition&&parent_geometry(v)){
-        LOG(1,LOG_LINE_NORMAL,L"Common V2 storage: exact parent geometry unavailable");
+        LOG(1,LOG_LINE_NORMAL,L"Common V2 storage: exact parent identity or bounds unavailable");
         return EFI_UNSUPPORTED;
     }
     backend.context=v; backend.geometry=geometry; backend.read=read_disk;

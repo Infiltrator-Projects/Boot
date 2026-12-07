@@ -23,6 +23,12 @@ static void *alloc(void *c,size_t n) { void *p=malloc(n); if(p) ++((Fixture *)c)
 static void release(void *c,void *p) { --((Fixture *)c)->allocations; free(p); }
 int main(void)
 {
+    assert(boot_v2_read_granularity(512,0)==512);
+    assert(boot_v2_read_granularity(512,8)==4096);
+    assert(boot_v2_read_granularity(4096,0)==4096);
+    assert(boot_v2_read_granularity(512,3)==512);
+    assert(boot_v2_read_granularity(512,UINT32_MAX)==512);
+    assert(boot_v2_read_granularity(0,0)==0);
     Fixture f={.geometry={31,7,512,4096,1,0}};
     BootV2Backend b={&f,geo,rd,wr,flush,lease,alloc,release}; BootV2Storage s={0};
     unsigned char p[4096]; memset(p,0x57,sizeof(p));
