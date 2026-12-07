@@ -25,7 +25,7 @@ jobs:
           # These dependencies are Ubuntu packages; unrelated runner repositories must not block qualification.
           test -s /etc/apt/sources.list.d/ubuntu.sources
           sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 update
-          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 install -y --no-install-recommends build-essential binutils gnu-efi
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 install -y --no-install-recommends build-essential binutils gnu-efi cmake e2fsprogs ntfs-3g qemu-system-x86 ovmf dosfstools mtools gdisk efitools sbsigntool openssl
       - name: Verify pinned canonical Common V2 header
         shell: bash
         run: |
@@ -60,13 +60,13 @@ jobs:
           gcc -std=gnu11 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector -fshort-wchar -mno-red-zone -mgeneral-regs-only -fPIC \
             -DEFIX64 -DEFI_FUNCTION_WRAPPER -D__MAKEWITH_GNUEFI \
             -I/usr/include/efi -I/usr/include/efi/x86_64 -I/usr/include/efi/protocol \
-            -I"$PWD/.common-v2/include" -Isrc/include -Isrc/core \
+            -I"$PWD/.common-v2/include" -Isrc/include -Isrc/core -Isrc/graphics -Isrc/security \
             -c src/core/common_v2_uefi_storage.c -o "$tmp/uefi-storage.o"
           test -s "$tmp/uefi-storage.o"
           gcc -std=gnu11 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector -fshort-wchar -mno-red-zone -mgeneral-regs-only -fPIC \
             -DEFIX64 -DEFI_FUNCTION_WRAPPER -D__MAKEWITH_GNUEFI \
             -I/usr/include/efi -I/usr/include/efi/x86_64 -I/usr/include/efi/protocol \
-            -I"$PWD/.common-v2/include" -Isrc/include -Isrc/core -c src/core/common_v2_uefi.c -o "$tmp/uefi-memory.o"
+            -I"$PWD/.common-v2/include" -Isrc/include -Isrc/core -Isrc/graphics -Isrc/security -c src/core/common_v2_uefi.c -o "$tmp/uefi-memory.o"
           test -s "$tmp/uefi-memory.o"
           for source in common_v2; do
             gcc -std=gnu11 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector -fshort-wchar -mno-red-zone -mgeneral-regs-only -fPIC \
