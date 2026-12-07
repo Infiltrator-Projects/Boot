@@ -14,7 +14,6 @@
 #include "boot_ui.h"
 #include "boot_services.h"
 #include "mok.h"
-#include "security_policy.h"
 #include "../include/boot_call_wrapper.h"
 
 #define MACOSX_LOADER_DIR      L"System\\Library\\CoreServices"
