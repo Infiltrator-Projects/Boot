@@ -46,7 +46,9 @@ BdsLibConnectDevicePath (
   EFI_DEVICE_PATH_PROTOCOL  *RemainingDevicePath;
   EFI_DEVICE_PATH_PROTOCOL  *Next;
   EFI_HANDLE                Handle;
+#ifdef __MAKEWITH_TIANO
   EFI_HANDLE                PreviousHandle;
+#endif
   UINTN                     Size;
 
   if (DevicePathToConnect == NULL) {
@@ -74,7 +76,9 @@ BdsLibConnectDevicePath (
 
     SetDevicePathEndNode (Next);
 
+#ifdef __MAKEWITH_TIANO
     PreviousHandle = NULL;
+#endif
     do {
 
       RemainingDevicePath = Instance;
@@ -99,7 +103,9 @@ BdsLibConnectDevicePath (
 #endif
 
         if (!EFI_ERROR (Status)) {
+#ifdef __MAKEWITH_TIANO
           PreviousHandle = Handle;
+#endif
 
           boot_call4_wrapper(gBS->ConnectController, Handle, NULL, RemainingDevicePath, FALSE);
         }

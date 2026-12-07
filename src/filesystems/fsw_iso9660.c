@@ -685,13 +685,8 @@ static fsw_status_t fsw_iso9660_read_dirrec(struct fsw_iso9660_volume *vol, stru
 
     if (buffer_size < 33 || dirrec->dirrec_length == 0) {
 
-        fsw_u8 *r;
-        r = (fsw_u8 *)dirrec;
-
-        for(i = 0; i < buffer_size; ++i)
-        {
-            DEBUG((DEBUG_INFO, "r[%d]:%c", i, r[i]));
-        }
+        /* End-of-block marker or short prefix: no diagnostic byte dump
+         * is needed (DEBUG is compiled out in the FSW base interface). */
         dirrec->dirrec_length = 0;
         return FSW_SUCCESS;
     }

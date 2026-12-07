@@ -16,18 +16,17 @@ typedef unsigned char UINT8;
 typedef uint32_t UINT32;
 typedef uint64_t UINT64;
 typedef size_t UINTN;
-typedef char CHAR8;
 typedef void VOID;
 typedef int BOOLEAN;
 #define TRUE 1
 #define FALSE 0
 #define LVM_PVS_MAX 16
 #define LVM_SEGS_MAX 64
-typedef struct { const CHAR8 *Current, *End; } LVM_SPAN;
-typedef struct { UINT64 Bytes; CHAR8 Id[33]; } LVM_PV;
+typedef struct { const char *Current, *End; } LVM_SPAN;
+typedef struct { UINT64 Bytes; char Id[33]; } LVM_PV;
 typedef struct { UINT64 Start, Count, Physical; UINTN PvIndex; } LVM_SEGMENT;
 typedef struct { UINT64 Sectors; UINTN SegCount; LVM_SEGMENT Segments[LVM_SEGS_MAX]; } LVM_LV;
-typedef struct { CHAR8 Alias[64]; UINTN PvIndex; UINT64 PeStart, PeCount; } LVM_ALIAS;
+typedef struct { char Alias[64]; UINTN PvIndex; UINT64 PeStart, PeCount; } LVM_ALIAS;
 static LVM_PV LvmPvs[LVM_PVS_MAX];
 static UINTN LvmPvCount = 1;
 #define CHECK(cond) do { if (!(cond)) { \
@@ -64,9 +63,13 @@ int main(void) {
     LVM_SPAN whole = {valid, valid + strlen(valid)}, vg, physical, logical, lv;
     LVM_ALIAS aliases[LVM_PVS_MAX];
     LVM_LV output = {0};
-    CHAR8 name[128], id[33], field[128];
+    char name[128], id[33], field[128];
     UINT64 size;
     UINTN count = 0;
+    CHECK(LvmSame("\xFF", "\xFF"));
+    CHECK(!LvmSame("\xFF", "\xFE"));
+    CHECK(!LvmNormalizeId("\xFF", id));
+    CHECK(!LvmNumber("\xFF", &size));
     CHECK(LvmNormalizeId("ZBW5qW-dXF2-0bGw-ZCad-2RlV-phwu-1c1RFt", id));
     strcpy(LvmPvs[0].Id, id);
     LvmPvs[0].Bytes = (UINT64)512 * 8192 * 200;
@@ -100,6 +103,8 @@ int main(void) {
 }
 MAIN
 } > "$work/lvm2-test.c"
-cc -std=c11 -Wall -Wextra -Werror -Wno-unused-function -O2 \
-    "$work/lvm2-test.c" -o "$work/lvm2-test"
-"$work/lvm2-test"
+for char_mode in -fsigned-char -funsigned-char; do
+    cc -std=c11 -Wall -Wextra -Werror -Wno-unused-function -O2 "$char_mode" \
+        "$work/lvm2-test.c" -o "$work/lvm2-test"
+    "$work/lvm2-test"
+done

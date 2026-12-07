@@ -51,10 +51,10 @@ typedef struct {
     EFI_BLOCK_IO *Block;
     UINT32 MediaId;
     UINT64 Bytes;
-    CHAR8 Id[33];
-    CHAR8 *Metadata;
+    char Id[33];
+    char *Metadata;
     UINT64 Sequence;
-    CHAR8 VgId[33];
+    char VgId[33];
 } LVM_PV;
 
 typedef struct {
@@ -77,19 +77,19 @@ typedef struct {
     EFI_DISK_IO Disk;
     LVM_DEVICE_PATH DevicePath;
     EFI_HANDLE Handle;
-    CHAR8 Id[33];
+    char Id[33];
     UINT64 Sectors;
     UINTN SegCount;
     LVM_SEGMENT Segments[LVM_SEGS_MAX];
 } LVM_LV;
 
 typedef struct {
-    const CHAR8 *Current;
-    const CHAR8 *End;
+    const char *Current;
+    const char *End;
 } LVM_SPAN;
 
 typedef struct {
-    CHAR8 Alias[64];
+    char Alias[64];
     UINTN PvIndex;
     UINT64 PeStart;
     UINT64 PeCount;
@@ -111,7 +111,9 @@ static UINT32 LvmU32(const UINT8 *P) {
 static UINT64 LvmU64(const UINT8 *P) {
     return (UINT64)LvmU32(P) | ((UINT64)LvmU32(P + 4) << 32);
 }
-static BOOLEAN LvmSame(const CHAR8 *A, const CHAR8 *B) {
+/* LVM metadata is C text, not an EFI CHAR8 interface. Keep raw disk
+ * bytes UINT8 and use char consistently for parsed text and literals. */
+static BOOLEAN LvmSame(const char *A, const char *B) {
     UINTN i = 0;
     if (!A || !B) return FALSE;
     while (A[i] && B[i]) {
@@ -120,7 +122,7 @@ static BOOLEAN LvmSame(const CHAR8 *A, const CHAR8 *B) {
     }
     return (A[i] == 0 && B[i] == 0);
 }
-static VOID LvmCopy(CHAR8 *Dst, UINTN Capacity, const CHAR8 *Src) {
+static VOID LvmCopy(char *Dst, UINTN Capacity, const char *Src) {
     UINTN i = 0;
     if (Capacity == 0) return;
     while (Src && Src[i] && i + 1 < Capacity) {
@@ -128,10 +130,10 @@ static VOID LvmCopy(CHAR8 *Dst, UINTN Capacity, const CHAR8 *Src) {
     }
     Dst[i] = 0;
 }
-static BOOLEAN LvmNormalizeId(const CHAR8 *Src, CHAR8 Id[33]) {
+static BOOLEAN LvmNormalizeId(const char *Src, char Id[33]) {
     UINTN n = 0;
     while (Src && *Src) {
-        CHAR8 c = *Src++;
+        char c = *Src++;
         if (c == '-') continue;
         if (!((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') ||
               (c >= 'a' && c <= 'z')) || n == 32)
@@ -142,7 +144,7 @@ static BOOLEAN LvmNormalizeId(const CHAR8 *Src, CHAR8 Id[33]) {
     Id[n] = 0;
     return n == 32;
 }
-static BOOLEAN LvmNumber(const CHAR8 *Text, UINT64 *Out) {
+static BOOLEAN LvmNumber(const char *Text, UINT64 *Out) {
     UINT64 v = 0;
     if (!Text || !*Text) return FALSE;
     while (*Text) {
@@ -172,10 +174,10 @@ static UINT32 LvmCrc(UINT32 Crc, const UINT8 *Data, UINTN Length) {
 /* Tokenise LVM text without mutating its metadata; braces in quoted strings
  * or comments do not alter section depth. Reject truncated identifiers.
  */
-static BOOLEAN LvmToken(LVM_SPAN *Span, CHAR8 *Out, UINTN Capacity) {
-    const CHAR8 *P = Span->Current;
+static BOOLEAN LvmToken(LVM_SPAN *Span, char *Out, UINTN Capacity) {
+    const char *P = Span->Current;
     UINTN n = 0;
-    CHAR8 delimiter;
+    char delimiter;
     while (P < Span->End) {
         if (*P == '#') {
             while (P < Span->End && *P != '\n') P++;
@@ -214,11 +216,11 @@ static BOOLEAN LvmToken(LVM_SPAN *Span, CHAR8 *Out, UINTN Capacity) {
     return TRUE;
 }
 static BOOLEAN LvmSkipSection(LVM_SPAN *Walk, LVM_SPAN *Content) {
-    CHAR8 Token[128];
+    char Token[128];
     UINTN Depth = 1;
     Content->Current = Walk->Current;
     while (Walk->Current < Walk->End) {
-        const CHAR8 *Begin = Walk->Current;
+        const char *Begin = Walk->Current;
         if (!LvmToken(Walk, Token, sizeof(Token))) return FALSE;
         if (LvmSame(Token, "{")) Depth++;
         if (LvmSame(Token, "}") && --Depth == 0) {
@@ -229,9 +231,9 @@ static BOOLEAN LvmSkipSection(LVM_SPAN *Walk, LVM_SPAN *Content) {
     return FALSE;
 }
 /* Iterate only immediate child sections; nested sections are skipped whole. */
-static BOOLEAN LvmNextSection(LVM_SPAN *Walk, CHAR8 *Name,
+static BOOLEAN LvmNextSection(LVM_SPAN *Walk, char *Name,
                               UINTN NameSize, LVM_SPAN *Section) {
-    CHAR8 First[128], Second[128];
+    char First[128], Second[128];
     LVM_SPAN Next;
     while (LvmToken(Walk, First, sizeof(First))) {
         Next = *Walk;
@@ -245,16 +247,16 @@ static BOOLEAN LvmNextSection(LVM_SPAN *Walk, CHAR8 *Name,
     }
     return FALSE;
 }
-static BOOLEAN LvmFindSection(LVM_SPAN Parent, const CHAR8 *Name,
+static BOOLEAN LvmFindSection(LVM_SPAN Parent, const char *Name,
                               LVM_SPAN *Section) {
-    CHAR8 Found[128];
+    char Found[128];
     while (LvmNextSection(&Parent, Found, sizeof(Found), Section))
         if (LvmSame(Name, Found)) return TRUE;
     return FALSE;
 }
-static BOOLEAN LvmFindField(LVM_SPAN Section, const CHAR8 *Field,
-                            CHAR8 *Value, UINTN Size) {
-    CHAR8 Name[128], Equal[128], Token[128];
+static BOOLEAN LvmFindField(LVM_SPAN Section, const char *Field,
+                            char *Value, UINTN Size) {
+    char Name[128], Equal[128], Token[128];
     LVM_SPAN Probe, Nested;
     while (LvmToken(&Section, Name, sizeof(Name))) {
         Probe = Section;
@@ -272,15 +274,15 @@ static BOOLEAN LvmFindField(LVM_SPAN Section, const CHAR8 *Field,
     }
     return FALSE;
 }
-static BOOLEAN LvmGetNumber(LVM_SPAN Section, const CHAR8 *Field,
+static BOOLEAN LvmGetNumber(LVM_SPAN Section, const char *Field,
                             UINT64 *Number) {
-    CHAR8 Value[128];
+    char Value[128];
     return LvmFindField(Section, Field, Value, sizeof(Value)) &&
            LvmNumber(Value, Number);
 }
-static BOOLEAN LvmHasFlag(LVM_SPAN Section, const CHAR8 *Field,
-                          const CHAR8 *Flag) {
-    CHAR8 Name[128], Equal[128], Value[128];
+static BOOLEAN LvmHasFlag(LVM_SPAN Section, const char *Field,
+                          const char *Flag) {
+    char Name[128], Equal[128], Value[128];
     LVM_SPAN Probe, Nested;
     while (LvmToken(&Section, Name, sizeof(Name))) {
         Probe = Section;
@@ -302,9 +304,9 @@ static BOOLEAN LvmHasFlag(LVM_SPAN Section, const CHAR8 *Field,
     }
     return FALSE;
 }
-static BOOLEAN LvmStripe(LVM_SPAN Section, CHAR8 *Alias,
+static BOOLEAN LvmStripe(LVM_SPAN Section, char *Alias,
                          UINTN AliasSize, UINT64 *Extent) {
-    CHAR8 Name[128], Equal[128], Value[128];
+    char Name[128], Equal[128], Value[128];
     LVM_SPAN Probe, Nested;
     while (LvmToken(&Section, Name, sizeof(Name))) {
         Probe = Section;
@@ -338,11 +340,11 @@ static EFI_STATUS LvmReadPv(const LVM_PV *Pv, UINT64 Offset,
     return boot_call5_wrapper(Pv->Disk->ReadDisk, Pv->Disk, Pv->MediaId,
                               Offset, Size, Buffer);
 }
-static CHAR8 *LvmReadMetadata(LVM_PV *Pv, UINT64 Start, UINT64 AreaSize) {
+static char *LvmReadMetadata(LVM_PV *Pv, UINT64 Start, UINT64 AreaSize) {
     UINT8 Header[512];
     UINT64 Offset, Size;
     UINT32 Checksum, Flags;
-    CHAR8 *Text;
+    char *Text;
     UINTN First;
     if (AreaSize < 1024 || Start > Pv->Bytes ||
         AreaSize > Pv->Bytes - Start) return NULL;
@@ -389,7 +391,7 @@ static VOID LvmDiscoverPhysical(EFI_BLOCK_IO *Block, EFI_DISK_IO *Disk) {
     LVM_PV Candidate, *Pv;
     UINT64 MediaBytes, AreaOff, AreaLen, Offset;
     UINTN Pos, Descriptor;
-    CHAR8 RawId[33];
+    char RawId[33];
     if (LvmPvCount == LVM_PVS_MAX || !Block || !Disk ||
         !Block->Media || !Block->Media->MediaPresent ||
         Block->Media->BlockSize < 512 ||
@@ -413,7 +415,7 @@ static VOID LvmDiscoverPhysical(EFI_BLOCK_IO *Block, EFI_DISK_IO *Disk) {
             continue;
         Offset = LvmU32(Label + 20);
         if (Offset < 32 || Offset + 40 > 512) continue;
-        for (Pos = 0; Pos < 32; ++Pos) RawId[Pos] = (CHAR8)Label[Offset + Pos];
+        for (Pos = 0; Pos < 32; ++Pos) RawId[Pos] = (char)Label[Offset + Pos];
         RawId[32] = 0;
         if (!LvmNormalizeId(RawId, Candidate.Id)) continue;
         Descriptor = (UINTN)Offset + 40;
@@ -444,7 +446,7 @@ static VOID LvmDiscoverPhysical(EFI_BLOCK_IO *Block, EFI_DISK_IO *Disk) {
 static BOOLEAN LvmAliases(LVM_SPAN Group, LVM_ALIAS *Aliases,
                           UINTN *AliasCount) {
     LVM_SPAN Physical, Walk, Section;
-    CHAR8 Alias[128], Field[128], Id[33];
+    char Alias[128], Field[128], Id[33];
     UINTN j;
     if (!LvmFindSection(Group, "physical_volumes", &Physical))
         return FALSE;
@@ -472,7 +474,7 @@ static BOOLEAN LvmParseSegments(LVM_SPAN Logical, UINT64 ExtentSize,
                                 LVM_ALIAS *Aliases, UINTN AliasCount,
                                 LVM_LV *Lv) {
     LVM_SPAN Walk = Logical, Segment;
-    CHAR8 Name[128], Type[128], Alias[128];
+    char Name[128], Type[128], Alias[128];
     UINT64 First, Count, PhysicalExtent, CountSectors, LogicalStart;
     UINT64 PhysStart, PhysEnd, Expected = 0, CountDeclared;
     UINTN a;
@@ -692,7 +694,7 @@ static VOID LvmMapGroup(LVM_SPAN Group) {
     LVM_ALIAS Aliases[LVM_PVS_MAX];
     LVM_SPAN LogicalVolumes, Walk, Logical;
     LVM_LV *Lv;
-    CHAR8 Name[128], Identifier[128];
+    char Name[128], Identifier[128];
     UINT64 ExtentSize;
     UINTN AliasCount;
     if (!LvmGetNumber(Group, "extent_size", &ExtentSize) ||
@@ -739,7 +741,7 @@ BOOLEAN LvmDiscoverVolumes(VOID) {
     EFI_STATUS Status;
     UINTN Count = 0, i, j;
     LVM_SPAN Whole, Group;
-    CHAR8 GroupName[128], Id[128], NormalId[33];
+    char GroupName[128], Id[128], NormalId[33];
     UINT64 Seq;
     BOOLEAN Publish = FALSE, Use;
     if (LvmEnumerated) return LvmLvCount > 0;

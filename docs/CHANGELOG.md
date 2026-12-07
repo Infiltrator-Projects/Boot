@@ -2,6 +2,12 @@
 
 This file records changes supported by repository commits and existing release qualification. Version labels are assigned by GitHub Actions; a document-only commit does not itself establish a new functional boot capability.
 
+## 2026-12-07 — Warning-free GNU-EFI builds
+
+- Use standard C `char` consistently for LVM metadata text; keep raw disk bytes unsigned. Host parser regressions exercise both signed and unsigned plain-char modes.
+- Limit Tiano-only handle tracking to that build profile and remove an inactive ISO9660 debug byte dump.
+- Enforce `-Wall -Werror` in the shared GNU-EFI compiler flags, including the native and generic release profiles. No warning suppressions added.
+
 ## 2026-12-07 — Repository layout
 
 - Grouped sources into `src/`, assets into `resources/` and installation utilities/configuration into `packaging/`. Root reduced from 24 entries to eight; all tracked files retained.

@@ -10,7 +10,7 @@ name: BOOT optional regression tests
 on:
   workflow_dispatch:
   push:
-    branches: [reorganise-layout]
+    branches: [reorganise-layout, warning-cleanup]
 
 permissions:
   contents: read
