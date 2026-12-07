@@ -8,6 +8,8 @@ testing; it must not be represented as a Common V2 release.
 
 ## Architecture and implemented source
 
+The consolidated implementation has six C units and three headers. The freestanding ELF mapper and SHA-256 trust primitives share `common_v2_elf.c`; memory and storage contracts share `common_v2_memory.c`; canonical ABI validation and namespace handling share `common_v2_module.c`. Firmware trust and memory adapters share `common_v2_uefi.c`, device I/O remains in `common_v2_uefi_storage.c`, and discovery and volume publication share `common_v2.c`. `common_v2_core.h` is the portable boundary; `common_v2.h` adds the canonical ABI; `common_v2_internal.h` adds firmware types. The existing EFI drivers and all test cases remain. Qualification of this consolidation requires its own run.
+
 - Exact raw ELF AMD64 SysV loader, relative relocations, bounded segments,
   immutable descriptor/group checks, V2-only public export, and verified
   page permissions. Unsupported dynamic features fail closed.

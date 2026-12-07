@@ -2,6 +2,11 @@
 
 This file records changes supported by repository commits and existing release qualification. Version labels are assigned by GitHub Actions; a document-only commit does not itself establish a new functional boot capability.
 
+## 2026-12-07 — Common V2 source consolidation
+
+- Consolidated 23 C/header files into nine, with the original algorithm bodies retained and build/test references adjusted. The six EFI drivers and their precedence remain unchanged.
+- Validation is required on the consolidated revision; prior results are not a new pass.
+
 ## 2026-12-07 — Documentation reconciliation
 
 - Clarified that independent Common V2 freestanding ELF modules extend, rather than replace, the six existing EFI drivers.

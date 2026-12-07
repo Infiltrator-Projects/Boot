@@ -14,7 +14,7 @@
 #include "global.h"
 #include "lib.h"
 #ifdef BOOT_COMMON_V2
-#include "common_v2_volume.h"
+#include "common_v2_internal.h"
 #endif
 #include "icns.h"
 #include "screen.h"

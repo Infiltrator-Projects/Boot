@@ -9,7 +9,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cc -std=c11 -Wall -Wextra -Werror -I"$common" -O2 -fno-tree-loop-distribute-patterns \
     tests/common_v2_media_test.c boot/common_v2_elf.c boot/common_v2_module.c \
-    boot/common_v2_storage.c boot/common_v2_trust.c -o "$work/test"
+    boot/common_v2_memory.c -o "$work/test"
 mkdir -p "$work/tree"
 # Nontrivial bytes and a non-sector-aligned file length exercise partial
 # reads across actual filesystem block and host sector boundaries.

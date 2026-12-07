@@ -27,7 +27,7 @@
 #include "security_policy.h"
 #include "driver_support.h"
 #ifdef BOOT_COMMON_V2
-#include "common_v2_volume.h"
+#include "common_v2_internal.h"
 #endif
 #include "lvm2.h"
 #include "launch_efi.h"

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-#include "../boot/common_v2_storage.h"
+#include "../boot/common_v2_core.h"
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>

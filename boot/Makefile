@@ -36,15 +36,13 @@ OBJS            = apple.o config.o crc32.o driver_support.o gpt.o icns.o \
                   linux.o log.o lvm2.o main.o menu.o mystrings.o pointer.o scan.o \
                   screen.o theme.o
 
-# The new path is initially built only by explicit qualification builds.
+# Release builds include the additive Common V2 path; legacy-only builds omit it.
 # Use the canonical, pinned Libraries include path; no copied ABI header.
 ifneq ($(strip $(COMMON_V2_INCLUDE)),)
 ifeq ($(ARCH),x86_64)
   LOCAL_GNUEFI_CFLAGS += -DBOOT_COMMON_V2 -I$(COMMON_V2_INCLUDE)
   OBJS += common_v2_elf.o common_v2_memory.o common_v2_module.o \
-          common_v2_storage.o common_v2_trust.o common_v2_namespace.o \
-          common_v2_uefi_memory.o common_v2_uefi_storage.o common_v2_uefi_trust.o \
-          common_v2_discovery.o common_v2_volume.o
+          common_v2_uefi.o common_v2_uefi_storage.o common_v2.o
 endif
 endif
 
@@ -54,6 +52,8 @@ all: $(TARGET)
 # Resolve BOOT's references against the firmware support archives at the ELF
 # link. The objcopy rule below carries the loaded data and relocation sections
 # forward into the executable firmware image.
+$(filter common_v2%.o,$(OBJS)): common_v2_core.h common_v2.h common_v2_internal.h
+
 $(SHLIB_TARGET): $(OBJS)
 	$(LD) $(LOCAL_LDFLAGS) $(GNUEFI_LDFLAGS) $(SUBSYSTEM_LDFLAG) $(OBJS) \
 	      -o $@ $(LOCAL_LIBS) $(GNUEFI_LIBS)

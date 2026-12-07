@@ -3,8 +3,7 @@
  * entry point on Linux, and never load a hosted ELF with dlopen(). Firmware
  * repeats authentication and validates the canonical descriptor at boot. */
 #define _GNU_SOURCE
-#include "../boot/common_v2_elf.h"
-#include "../boot/common_v2_trust.h"
+#include "../boot/common_v2_core.h"
 #include <elf.h>
 #include <errno.h>
 #include <fcntl.h>

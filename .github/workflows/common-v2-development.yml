@@ -64,9 +64,9 @@ jobs:
           gcc -std=gnu11 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector -fshort-wchar -mno-red-zone -mgeneral-regs-only -fPIC \
             -DEFIX64 -DEFI_FUNCTION_WRAPPER -D__MAKEWITH_GNUEFI \
             -I/usr/include/efi -I/usr/include/efi/x86_64 -I/usr/include/efi/protocol \
-            -Iinclude -Iboot -c boot/common_v2_uefi_memory.c -o "$tmp/uefi-memory.o"
+            -I"$PWD/.common-v2/include" -Iinclude -Iboot -c boot/common_v2_uefi.c -o "$tmp/uefi-memory.o"
           test -s "$tmp/uefi-memory.o"
-          for source in common_v2_uefi_trust common_v2_discovery common_v2_volume; do
+          for source in common_v2; do
             gcc -std=gnu11 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector -fshort-wchar -mno-red-zone -mgeneral-regs-only -fPIC \
               -DEFIX64 -DEFI_FUNCTION_WRAPPER -D__MAKEWITH_GNUEFI \
               -I/usr/include/efi -I/usr/include/efi/x86_64 -I/usr/include/efi/protocol \
@@ -248,7 +248,7 @@ jobs:
         if: always()
         shell: bash
         run: |
-          gcc -std=c11 -O2 -Wall -Wextra -Werror packaging/common-v2-verify.c boot/common_v2_elf.c boot/common_v2_trust.c -o /tmp/common-v2-verify
+          gcc -std=c11 -O2 -Wall -Wextra -Werror packaging/common-v2-verify.c boot/common_v2_elf.c -o /tmp/common-v2-verify
           bash -n boot-native-installer.run packaging/install-generic.sh packaging/build-release.sh
 
   provider-elf-compatibility:
@@ -362,7 +362,7 @@ jobs:
           name="$(basename "$module" .so | tr '[:upper:]' '[:lower:]')"
           cc -std=c11 -Wall -Wextra -Werror -I"$common" -O2 -fno-tree-loop-distribute-patterns \
             tests/common_v2_media_test.c boot/common_v2_elf.c boot/common_v2_module.c \
-            boot/common_v2_storage.c boot/common_v2_trust.c -o /tmp/provider-test
+            boot/common_v2_memory.c -o /tmp/provider-test
           if ! /tmp/provider-test "$module" "$name"; then
             readelf -W -h -l -d -s -r "$module"
             exit 1

@@ -11,8 +11,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 objcopy --dump-section .infiltrator_boot="$work/expected.so" "$carrier" "$work/carrier-copy.so"
 test -s "$work/expected.so"
-cc -std=c11 -O2 -Wall -Wextra -Werror packaging/common-v2-verify.c boot/common_v2_elf.c boot/common_v2_trust.c -o "$work/verify"
-cc -std=c11 -Wall -Wextra -Werror tests/common_v2_esl.c boot/common_v2_trust.c -o "$work/esl"
+cc -std=c11 -O2 -Wall -Wextra -Werror packaging/common-v2-verify.c boot/common_v2_elf.c -o "$work/verify"
+cc -std=c11 -Wall -Wextra -Werror tests/common_v2_esl.c boot/common_v2_elf.c -o "$work/esl"
 mkdir "$work/vars"
 db="$work/vars/db-d719b2cb-3d3a-4596-a3bc-dad00e67656f"
 dbx="$work/vars/dbx-d719b2cb-3d3a-4596-a3bc-dad00e67656f"

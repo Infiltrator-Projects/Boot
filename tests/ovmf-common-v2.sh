@@ -37,7 +37,7 @@ build_efi(){
 }
 build_efi provision
 build_efi child
-cc -std=c11 -Wall -Wextra -Werror tests/common_v2_esl.c boot/common_v2_trust.c -o "$work/esl"
+cc -std=c11 -Wall -Wextra -Werror tests/common_v2_esl.c boot/common_v2_elf.c -o "$work/esl"
 openssl req -new -x509 -newkey rsa:2048 -sha256 -nodes -days 2 \
     -subj '/CN=Disposable BOOT Common V2 qualification/' -keyout "$work/key.pem" -out "$work/cert.pem"
 owner=d822c2b1-26aa-44a4-9b47-409ca837118f

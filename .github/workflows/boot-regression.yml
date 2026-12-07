@@ -2,13 +2,15 @@
 # native source installer. Compilation, disposable ESP/NVRAM tests and an OVMF
 # menu smoke test establish distinct contracts; none independently proves
 # bootability on every physical firmware or installed operating system.
-# Successful pushes to main publish a stable release with .run, .deb and checksums.
+# This workflow never publishes a release; the consolidation branch triggers it for validation.
 # The .run builds and installs natively; the generic .deb installs the prebuilt
 # image at package configuration. Both register BOOT and its six EFI drivers.
 name: BOOT optional regression tests
 
 on:
   workflow_dispatch:
+  push:
+    branches: [consolidate-common-v2]
 
 permissions:
   contents: read

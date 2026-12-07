@@ -11,12 +11,12 @@ for bad in {0..9}; do
         -fno-stack-protector -mno-red-zone -nostdlib -Wl,-Bsymbolic,-z,defs,-z,noexecstack,-z,relro,-z,now,-z,nopack-relative-relocs,-z,max-page-size=4096 \
         -DBAD="$bad" tests/common_v2_module_fixture.c -o "$tmp/fixture$bad.so"
 done
-for name in elf storage module; do
+for name in elf memory module; do
     cc -std=c11 -Wall -Wextra -Werror -I"$common" -ffreestanding -fno-builtin -fno-stack-protector \
         -fno-tree-loop-distribute-patterns -mno-red-zone -c "boot/common_v2_$name.c" -o "$tmp/$name.o"
 done
 test -z "$(nm -u "$tmp/module.o" | grep -v 'boot_v2_elf_contains' || true)"
-cc -std=c11 -Wall -Wextra -Werror -I"$common" tests/common_v2_module_test.c "$tmp/"{elf,storage,module}.o -o "$tmp/test"
+cc -std=c11 -Wall -Wextra -Werror -I"$common" tests/common_v2_module_test.c "$tmp/"{elf,memory,module}.o -o "$tmp/test"
 if ! "$tmp/test" "$tmp"/fixture{0..9}.so; then
     for fixture in "$tmp"/fixture{0..9}.so; do
         echo "Fixture $fixture"
