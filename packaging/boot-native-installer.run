@@ -69,7 +69,7 @@ cd "$source_dir"
 [[ -f Makefile && -f src/Make.common && -f src/core/main.c ]] || {
     echo "Downloaded BOOT build source is incomplete" >&2; exit 1;
 }
-common_sha=225e640ebed5351b1481bfbeef1a6144ca5146e7
+common_sha=7144c0112fef8938c61a75549ba0ca692bb97206
 git -C "$work" init -q Libraries
 git -C "$work/Libraries" remote add origin https://github.com/Infiltrator-Projects/Libraries.git
 git -C "$work/Libraries" fetch --quiet --depth 1 origin "$common_sha"

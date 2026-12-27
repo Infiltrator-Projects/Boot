@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Infiltrator-Projects/Libraries
-          ref: 225e640ebed5351b1481bfbeef1a6144ca5146e7
+          ref: 7144c0112fef8938c61a75549ba0ca692bb97206
           path: .common-v2
           persist-credentials: false
       - name: Verify Common V2 build dependency
