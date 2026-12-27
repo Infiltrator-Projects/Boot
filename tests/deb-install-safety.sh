@@ -19,6 +19,27 @@ bash -n "$work/unpacked/usr/lib/infiltrator-boot/install-generic.sh"
 test -x "$work/control/postinst"
 grep -Fq 'exec /usr/lib/infiltrator-boot/install-generic.sh' "$work/control/postinst"
 
+(
+    lsblk() {
+        [[ "$*" == "-dnr -o PARTN /dev/nvme0n1p1" ]] || return 1
+        printf '%s\n' "$fixture"
+        return "$status"
+    }
+    status=0
+    for fixture in ' 1' '1' $'\t1 ' '    1   ';do
+        [[ $(boot_generic_partition_number /dev/nvme0n1p1) == 1 ]]
+    done
+    fixture=12
+    [[ $(boot_generic_partition_number /dev/nvme0n1p1) == 12 ]]
+    for fixture in '' ' ' '0' '-1' '1 2' $'1\n2' '1p' '1.0' 'p1';do
+        if boot_generic_partition_number /dev/nvme0n1p1;then exit 1;fi
+    done
+    fixture=1
+    status=1
+    if boot_generic_partition_number /dev/nvme0n1p1;then exit 1;fi
+)
+echo "BOOT partition number parsing passed"
+
 source_dir="$work/unpacked/usr/share/infiltrator-boot/boot"
 esp="$work/esp"
 boot_dir="$esp/EFI/InfiltratorOS/BOOT"

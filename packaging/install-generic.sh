@@ -42,6 +42,16 @@ boot_generic_payload_check() {
     done
 }
 
+# PARTN is a numeric column. util-linux may right-align it even with
+# headings suppressed, e.g. " 1" for an NVMe EFI system partition.
+# Preserve the single-value check and reject malformed or zero numbers.
+boot_generic_partition_number() {
+    local raw
+    raw=$(lsblk -dnr -o PARTN "$1" 2>/dev/null) || return 1
+    [[ "$raw" =~ ^[[:blank:]]*([1-9][0-9]*)[[:blank:]]*$ ]] || return 1
+    printf '%s\n' "${BASH_REMATCH[1]}"
+}
+
 # Resolve a mounted VFAT ESP with EFI partition type, parent disk, numeric
 # partition number and PARTUUID. These device identifiers must all describe
 # the same selected partition before firmware registration is attempted.
@@ -62,7 +72,7 @@ boot_generic_esp() {
             *) continue ;;
         esac
         disk=$(lsblk -dn -o PKNAME "$source" 2>/dev/null | head -n 1)
-        part=$(lsblk -dn -o PARTN "$source" 2>/dev/null | head -n 1)
+        part=$(boot_generic_partition_number "$source") || continue
         uuid=$(blkid -s PARTUUID -o value "$source" 2>/dev/null || :)
         [[ "$disk" =~ ^[a-zA-Z0-9_.+-]+$ && "$part" =~ ^[0-9]+$ && -n "$uuid" ]] || continue
         BOOT_GENERIC_ESP="$candidate"
