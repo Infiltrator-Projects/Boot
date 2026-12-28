@@ -455,7 +455,38 @@ static EFI_STATUS discard_candidate(V2Volume *v,EFI_STATUS s)
     }
     BootV2UefiStorageClose(&v->storage);FreePool(v);return s;
 }
-static EFI_STATUS probe_candidate(EFI_HANDLE handle,BootV2Provider *p,
+/* The provider borrows these strings for the full mount lifetime.
+ * A hint cannot give a provider priority over a competing claim. */
+static EFI_STATUS sysv_options(BootV2Provider *p,EFI_GUID *guid,
+                               IfsFsHostRuntimeV2 *host,UINT32 *expected)
+{
+    *expected=0;
+    if(compare(p->id,"sysv")!=0)return EFI_SUCCESS;
+    for(UINTN i=0;i<GlobalConfig.SysvCount;++i){
+        if(!GuidsAreEqual(guid,&GlobalConfig.Sysv[i].Partition))continue;
+#ifdef IFS_FS_HOST_V2_OPTIONS_BYTES
+        const char *option;
+        *expected=GlobalConfig.Sysv[i].Variant;
+        switch(*expected){
+        case 16:option="pdp-s5-stateless";break;
+        case 18:option="xenix-v7-le";break;
+        case 19:option="xenix-v7-be";break;
+        default:return EFI_ACCESS_DENIED;
+        }
+        host->options_format_id="sysv";
+        host->options_data=option;
+        host->options_bytes=0;
+        while(option[host->options_bytes])++host->options_bytes;
+        LOG(1,LOG_LINE_NORMAL,L"Common V2 explicit SysV partition variant=%d",*expected);
+        return EFI_SUCCESS;
+#else
+        (void)host;
+        return EFI_UNSUPPORTED;
+#endif
+    }
+    return EFI_SUCCESS;
+}
+static EFI_STATUS probe_candidate(EFI_HANDLE handle,EFI_GUID *guid,BootV2Provider *p,
                                   V2Volume **out,uint32_t *variant)
 {
     V2Volume *v=AllocateZeroPool(sizeof(*v));EFI_STATUS s;int rc;
@@ -465,7 +496,12 @@ static EFI_STATUS probe_candidate(EFI_HANDLE handle,BootV2Provider *p,
     if(!v->core){FreePool(v);return EFI_NOT_FOUND;}
     s=BootV2UefiStorageInit(&v->storage,handle);
     if(s!=EFI_SUCCESS){LOG(1,LOG_LINE_NORMAL,L"Common V2 storage initialization status=%r",s);FreePool(v);return s;}
+    UINT32 expected=0;
+    s=sysv_options(p,guid,&v->storage.host,&expected);
+    if(s!=EFI_SUCCESS)return discard_candidate(v,s);
     rc=v->core->probe(&v->storage.host,variant);
+    if(expected&&(rc!=IFS_FS_OK||*variant!=expected))
+        return discard_candidate(v,EFI_ACCESS_DENIED);
     LOG(1,LOG_LINE_NORMAL,L"Common V2 probe status=%d variant=%d",rc,*variant);
     if(v->storage.storage.allocations)
         return discard_candidate(v,EFI_DEVICE_ERROR);
@@ -541,14 +577,14 @@ static EFI_STATUS try_mount(V2Volume *v,uint32_t variant)
 /* All positive probes must agree on one owner. Do not let sorted module
  * names, a failed mount, or the order of files on the ESP choose a format.
  * A pre-existing EFI filesystem protocol has already had first refusal. */
-static EFI_STATUS select_and_mount(EFI_HANDLE handle)
+static EFI_STATUS select_and_mount(EFI_HANDLE handle,EFI_GUID *guid)
 {
     V2Volume *selected=NULL;
     uint32_t selected_variant=0;
     for(BootV2Provider *p=BootV2Providers();p;p=p->next){
         V2Volume *candidate=NULL;uint32_t variant=0;EFI_STATUS s;
         if(p->memory.memory.quarantined)continue;
-        s=probe_candidate(handle,p,&candidate,&variant);
+        s=probe_candidate(handle,guid,p,&candidate,&variant);
         if(s==EFI_NOT_FOUND)continue;
         if(s!=EFI_SUCCESS){
             if(selected)discard_candidate(selected,s);
@@ -573,7 +609,7 @@ UINTN BootV2MountVolumes(VOID)
         if(vol)LOG(1,LOG_LINE_NORMAL,L"Common V2 candidate %d: %s handle=%lx readable=%d partition=%d",i,vol->VolName,(UINT64)(UINTN)vol->DeviceHandle,vol->IsReadable,vol->BlockIO&&vol->BlockIO->Media?vol->BlockIO->Media->LogicalPartition:0);
         if(!vol||!vol->DeviceHandle||vol->IsReadable||!vol->BlockIO||!vol->BlockIO->Media||
            !vol->BlockIO->Media->LogicalPartition||BootVolumeExcluded(vol)||retained_handle(vol->DeviceHandle))continue;
-        if(select_and_mount(vol->DeviceHandle)==EFI_SUCCESS){
+        if(select_and_mount(vol->DeviceHandle,&vol->PartGuid)==EFI_SUCCESS){
             ++count;LOG(1,LOG_LINE_NORMAL,L"Common V2 mounted volume on handle %lx",(UINT64)(UINTN)vol->DeviceHandle);
         }
     }

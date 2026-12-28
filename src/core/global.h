@@ -392,6 +392,10 @@ typedef struct {
    CHAR16           *ThemeUnderlineFileName;
    /* One boot.conf-only runtime switch for temporary graphical and timing diagnostics. */
    BOOLEAN          StartupDiagnostics;
+   /* Partition-specific hints for media without a discriminator. An
+    * empty table means normal probing. A zero variant blocks a conflict. */
+   UINTN            SysvCount;
+   struct { EFI_GUID Partition; UINT32 Variant; } Sysv[128];
 } BOOT_CONFIG;
 
 /*

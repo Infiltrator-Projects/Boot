@@ -87,6 +87,8 @@ int main(int argc,char **argv)
     sysv_options(&host,selector);
     assert(core->probe(&host,&variant)==IFS_FS_OK);
     if(selector)assert(variant==sysv_probe_id(selector));
+    const unsigned alternate=media_variant(argv[2]);
+    if(alternate)assert(variant==alternate);
     IfsFsVolumeInfoV2 info={.structure_bytes=sizeof(info)};
     int mounted=core->mount(&host,&volume,&info);
     if(mounted!=IFS_FS_OK||!volume){

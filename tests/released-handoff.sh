@@ -116,7 +116,22 @@ else
 fi
 [[ $uuid =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]
 loader=$(printf '%s' "$path" | tr / '\\')
-cat > "$work/boot.conf" <<CONFIG
+# Bind non-self-identifying layouts only to the disposable GPT partition.
+expected_sysv=
+case "${BOOT_TEST_SYSV_SELECTOR:-}" in
+    19) option=pdp-s5-stateless; expected_sysv=16 ;;
+    21) option=xenix-v7-le; expected_sysv=18 ;;
+    22) option=xenix-v7-be; expected_sysv=19 ;;
+esac
+: > "$work/boot.conf"
+if [[ $id == sysv ]]; then
+    printf 'sysv_layout 01234567-89ab-cdef-0123-456789abcdef xenix-v7-be\n' >> "$work/boot.conf"
+fi
+if [[ -n $expected_sysv ]]; then
+    [[ $id == sysv ]]
+    printf 'sysv_layout %s %s\n' "$uuid" "$option" >> "$work/boot.conf"
+fi
+cat >> "$work/boot.conf" <<CONFIG
 timeout 2
 log_level 4
 startup_diagnostics on
@@ -177,6 +192,13 @@ if ! mcopy -i "$work/after.img" ::/EFI/InfiltratorOS/BOOT/BOOT.log "$work/BOOT.l
 fi
 iconv -f UTF-16LE -t UTF-8 "$work/BOOT.log" > "$work/log.txt"
 cat "$work/log.txt"
+if [[ -n $expected_sysv ]]; then
+    grep -Fq "Common V2 explicit SysV partition variant=$expected_sysv" "$work/log.txt"
+    grep -Fq "Common V2 probe status=0 variant=$expected_sysv" "$work/log.txt"
+elif grep -Fq 'Common V2 explicit SysV partition' "$work/log.txt"; then
+    echo "SysV hint applied to an unrelated partition" >&2
+    exit 1
+fi
 head -n 35 "$work/boot.log"
 tail -n 100 "$work/boot.log" || true
 grep -aFq 'V2 test Secure Boot active' "$work/boot.log"

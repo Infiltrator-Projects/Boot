@@ -43,6 +43,14 @@ log_level 4
 # This runtime switch lives only in boot.conf; no rebuild is required.
 startup_diagnostics on
 
+# Optional per-partition hints for ambiguous System V family media.
+# Supply the GPT partition's unique GUID. Use only one layout per partition.
+# The primary boot.conf accepts up to 128 partitions. Conflicting choices
+# prevent a Common V2 mount of that partition. The default is automatic probing.
+# sysv_layout 01234567-89ab-cdef-0123-456789abcdef pdp-s5-stateless
+# sysv_layout 01234567-89ab-cdef-0123-456789abcdef xenix-v7-le
+# sysv_layout 01234567-89ab-cdef-0123-456789abcdef xenix-v7-be
+
 timeout 20
 
 # Enumerate firmware boot entries before filesystem scans, so an installed

@@ -4,6 +4,7 @@
 set -euo pipefail
 export LC_ALL=C
 cd "$(dirname "$0")/.."
+source tests/released-variants.sh
 common=${COMMON_INCLUDE_DIR:?set COMMON_INCLUDE_DIR}
 out=${1:?supply an empty output directory}
 test -d "$out"
@@ -48,6 +49,13 @@ for id in "${ids[@]}"; do
             "$out/check" "$driver" "$id" "$img" "$out/random.bin" "$path" "$sector"
         fi
         rm "$img"
+        media_variants "$id"
+        for variant in "${variants[@]}"; do
+            echo "$id variant=$variant sector=$sector"
+            BOOT_TEST_FORMAT_VARIANT=$variant "$out/create" "$driver" "$id" "$sector" "$img" "$path" "$out/random.bin"
+            BOOT_TEST_FORMAT_VARIANT=$variant "$out/check" "$driver" "$id" "$img" "$out/random.bin" "$path" "$sector"
+            rm "$img"
+        done
         if [[ $id == sysv ]]; then
             for selector in {1..32}; do
                 echo "SYSV selector=$selector sector=$sector"

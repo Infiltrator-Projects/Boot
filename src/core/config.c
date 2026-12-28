@@ -559,6 +559,33 @@ VOID ReadStartupDiagnosticsSetting(CHAR16 *FileName)
     MyFreePool(File.Buffer);
 }
 
+/* Only honour hints in the primary configuration. Never treat an empty
+ * signature, an MBR fallback or a volume label as a GPT partition ID. */
+static VOID RecordSysvLayout(CHAR16 **Tokens, UINTN Count)
+{
+    EFI_GUID Partition, Empty = {0}, Legacy;
+    UINT32 Variant = 0;
+    UINTN i;
+    if (Count < 2 || !IsGuid(Tokens[1])) return;
+    Partition = StringAsGuid(Tokens[1]);
+    Legacy = StringAsGuid(L"92a6c61f-7130-49b9-b05c-8d7e7b039127");
+    if (GuidsAreEqual(&Partition, &Empty) || GuidsAreEqual(&Partition, &Legacy)) return;
+    if (Count == 3) {
+        if (MyStriCmp(Tokens[2], L"pdp-s5-stateless")) Variant = 16;
+        else if (MyStriCmp(Tokens[2], L"xenix-v7-le")) Variant = 18;
+        else if (MyStriCmp(Tokens[2], L"xenix-v7-be")) Variant = 19;
+    }
+    for (i = 0; i < GlobalConfig.SysvCount; ++i) {
+        if (!GuidsAreEqual(&Partition, &GlobalConfig.Sysv[i].Partition)) continue;
+        if (GlobalConfig.Sysv[i].Variant != Variant) GlobalConfig.Sysv[i].Variant = 0;
+        return;
+    }
+    if (i >= sizeof(GlobalConfig.Sysv)/sizeof(GlobalConfig.Sysv[0])) return;
+    GlobalConfig.Sysv[i].Partition = Partition;
+    GlobalConfig.Sysv[i].Variant = Variant;
+    ++GlobalConfig.SysvCount;
+}
+
 VOID ReadConfig(CHAR16 *FileName)
 {
     EFI_STATUS      Status;
@@ -569,6 +596,7 @@ VOID ReadConfig(CHAR16 *FileName)
     UINTN           TokenCount, i;
 
     if (MyStriCmp(FileName, GlobalConfig.ConfigFilename)) {
+        GlobalConfig.SysvCount = 0;
         MyFreePool(GlobalConfig.AlsoScan);
         GlobalConfig.AlsoScan = StrDuplicate(ALSO_SCAN_DIRS);
         MyFreePool(GlobalConfig.DontScanDirs);
@@ -686,6 +714,10 @@ VOID ReadConfig(CHAR16 *FileName)
                    MyStriCmp(FileName, GlobalConfig.ConfigFilename)) {
             /* Primary boot.conf is authoritative even during early scanning. */
             GlobalConfig.StartupDiagnostics = HandleBoolean(TokenList, TokenCount);
+
+        } else if (MyStriCmp(TokenList[0], L"sysv_layout")) {
+            if (MyStriCmp(FileName, GlobalConfig.ConfigFilename))
+                RecordSysvLayout(TokenList, TokenCount);
 
         } else if (MyStriCmp(TokenList[0], L"also_scan_dirs")) {
              HandleStrings(TokenList, TokenCount, &(GlobalConfig.AlsoScan));

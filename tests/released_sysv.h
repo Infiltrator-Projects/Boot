@@ -2,6 +2,19 @@
 #ifndef BOOT_TEST_SYSV_H
 #define BOOT_TEST_SYSV_H
 /* Test inputs only. Never infer a historic producer from an ambiguous signature. */
+static unsigned media_variant(const char *id)
+{
+    const char *value=getenv("BOOT_TEST_FORMAT_VARIANT");
+    if (!value) return 0;
+    char *end=NULL;
+    unsigned long n=strtoul(value,&end,10);
+    if (!end || *end ||
+        !((!strcmp(id,"ofs") && (n==2 || n==4 || n==6)) ||
+          (!strcmp(id,"ffs") && (n==3 || n==5 || n==7)) ||
+          (!strcmp(id,"pfs3") && n==2) ||
+          (!strcmp(id,"vmfs") && n==5))) exit(2);
+    return (unsigned)n;
+}
 static unsigned sysv_selector(const char *id)
 {
     const char *value=getenv("BOOT_TEST_SYSV_SELECTOR");

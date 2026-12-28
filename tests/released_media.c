@@ -151,6 +151,12 @@ int main(int argc,char **argv)
     h.write_at=write_at;h.flush=flush;
     h.capabilities=IFS_FS_HOST_CLOCK|IFS_FS_HOST_EXCLUSIVE|IFS_FS_HOST_DURABLE;
     const unsigned selector=sysv_selector(argv[2]);
+    const unsigned alternate=media_variant(argv[2]);
+    if(alternate){
+        if(exchange || selector)return 2;
+        p.format_variant=alternate;
+        p.probe_variant=alternate;
+    }
     if(selector){
         if(exchange)return 2;
         sysv_options(&h,selector);

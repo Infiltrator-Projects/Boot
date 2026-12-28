@@ -21,6 +21,13 @@ jobs:
       fail-fast: false
       matrix:
         ids: ["adfs ext3 hfs ocfs2 swap swap0 exfat","apfs ext4 hfsplus ofs sysv","bfs f2fs hpfs omfs udf","bcachefs fat12 jfs pfs3 ufs1","befs fat16 minix1 qnx4 ufs2","btrfs fat32 minix2 qnx6 vmfs","cpm ffs minix3 reiserfs vmfs6","efs fosfat nilfs2 sfs xfs xfs4","ext2 gfs2 ntfs sfs2 zfs"]
+        include:
+          - {ids: "sysv", selector_group: "0"}
+          - {ids: "sysv", selector_group: "1"}
+          - {ids: "sysv", selector_group: "2"}
+          - {ids: "sysv", selector_group: "3"}
+    env:
+      BOOT_SYSV_GROUP: ${{ matrix.selector_group }}
     runs-on: ubuntu-24.04
     timeout-minutes: 28
     steps:
@@ -58,7 +65,7 @@ jobs:
           for id in $IDS; do
             if [[ $id == swap || $id == swap0 ]]; then echo "Swap area has no file namespace"; continue; fi
             echo "::group::$id"
-            if ! bash tests/released-handoff.sh "$RUNNER_TEMP/drivers" "$id"; then
+            if ! bash tests/released-variants.sh "$RUNNER_TEMP/drivers" "$id"; then
               echo "::error::Handoff failure $id"
               failed=1
             fi
