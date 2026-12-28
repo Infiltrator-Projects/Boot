@@ -40,10 +40,11 @@ jobs:
           sudo apt-get "${opts[@]}" install -y --no-install-recommends $packages
           failed=0
           for id in $IDS; do
-            for sector in 512 4096; do
-              echo "::group::$id $sector"
-              if ! bash tests/native/guest.sh "$out" "$id" "$sector"; then
-                echo "::error::Failed $id $sector"
+            for geometry in 512:512 512:4096 4096:4096; do
+              IFS=: read -r sector physical <<< "$geometry"
+              echo "::group::$id logical=$sector physical=$physical"
+              if ! bash tests/native/guest.sh "$out" "$id" "$sector" "$physical"; then
+                echo "::error::Failed $id logical=$sector physical=$physical"
                 failed=1
               fi
               echo "::endgroup::"

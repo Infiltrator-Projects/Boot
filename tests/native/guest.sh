@@ -5,6 +5,12 @@ set -euo pipefail
 out=$(realpath "$1")
 id=$2
 sector=$3
+physical=${4:-$sector}
+case "$sector:$physical" in
+    512:512|512:4096|4096:4096) ;;
+    *) exit 2 ;;
+esac
+echo "Guest medium $id logical=$sector physical=$physical"
 case "$id" in
     swap) fs= ;;
     qnx4|qnx6|bfs|omfs|udf|reiserfs|bcachefs|nilfs2|hfs|hfsplus|adfs|efs|befs|sysv|hpfs) fs=$id ;;
@@ -38,8 +44,16 @@ ln -s busybox root/bin/sh
 mv expected root/expected
 printf "%s\n" "$id" >root/format
 printf "%s\n" "$sector" >root/sector
+printf "%s\n" "$physical" >root/physical
 : >root/load
-for driver in virtio_pci virtio_blk crc32c_generic sha256_generic $fs; do
+# HFS+ requests its default charset at mount time, outside the static
+# module dependency tree. This initramfs has no userspace module loader.
+drivers=(virtio_pci virtio_blk crc32c_generic sha256_generic)
+case "$id" in
+    hfsplus) drivers+=(nls_utf8) ;;
+esac
+if [[ -n $fs ]]; then drivers+=("$fs"); fi
+for driver in "${drivers[@]}"; do
     modprobe -C "$work/root/tmp" --show-depends -d "$work/packages" -S "$ver" "$driver" >> modules
 done
 awk '$1=="insmod"&&!seen[$2]++{print $2}' modules > files
@@ -69,6 +83,9 @@ uname -r
 for n in $(seq 1 30); do test -b /dev/vda && break; sleep 1; done
 size=$(cat /sys/block/vda/queue/logical_block_size)
 test "$size" -eq "$(cat /sector)"
+physical=$(cat /sys/block/vda/queue/physical_block_size)
+test "$physical" -eq "$(cat /physical)"
+echo "GUEST_GEOMETRY logical=$size physical=$physical"
 id=$(cat /format)
 case "$id" in
     swap)
@@ -95,10 +112,15 @@ case "$id" in
         echo "KERNEL_READ_PASS $id $size"
         case "$id" in
             bcachefs|nilfs2|reiserfs|omfs|bfs|udf|hfs|hfsplus|sysv|hpfs)
+                echo "Guest mounting $id writable"
                 mount -t "$id" -o rw /dev/vda /mnt
+                echo "Guest creating $id /FROMOS.BIN"
                 cp /expected /mnt/FROMOS.BIN
+                echo "Guest syncing $id"
                 sync
+                echo "Guest closing $id"
                 umount /mnt
+                echo "Guest checking $id read-only"
                 mount -t "$id" -o "$opts" /dev/vda /mnt
                 cmp /expected /mnt/PROOF.BIN
                 cmp /expected /mnt/FROMOS.BIN
@@ -118,7 +140,8 @@ timeout -k 5 180 qemu-system-x86_64 -machine accel=tcg -cpu max -m 1536 -smp 2 \
     -kernel "packages/boot/vmlinuz-$ver" -initrd initrd.gz \
     -append "console=ttyS0 panic=-1 quiet" \
     -drive "file=$work/disk.img,if=none,format=raw,id=d1" \
-    -device "virtio-blk-pci,drive=d1,logical_block_size=$sector,physical_block_size=$sector" | tee serial.log
+    -device "virtio-blk-pci,drive=d1,logical_block_size=$sector,physical_block_size=$physical" | tee serial.log
+grep -F "GUEST_GEOMETRY logical=$sector physical=$physical" serial.log
 case "$id" in
     swap)
         grep -F "KERNEL_SWAP_PASS $id $sector" serial.log
@@ -130,3 +153,4 @@ case "$id" in
         ;;
     *) grep -F "KERNEL_READ_PASS $id $sector" serial.log ;;
 esac
+echo "GUEST_EXCHANGE_PASS $id logical=$sector physical=$physical"
