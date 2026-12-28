@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
- * Exercise one already authenticated hosted Common V2 module. All block
- * callbacks use a new, anonymous file. There is no device/path argument.
+ * Exercise one already authenticated hosted Common V2 module. Writes go only to a
+ * newly-created regular file. --exchange starts it from a read-only image.
  * Check persistent namespace changes and file contents after closing the writer.
  */
 #define _POSIX_C_SOURCE 200809L
@@ -70,6 +70,12 @@ static uint64_t real(void *ctx){(void)ctx;return now(CLOCK_REALTIME);}
     printf("%s ",name); } while(0)
 int main(int argc,char **argv)
 {
+    int exchange=argc>1&&!strcmp(argv[1],"--exchange");
+    const char *seed=NULL;
+    if(exchange){
+        if(argc<9)return 2;
+        seed=argv[2];argv+=2;argc-=2;
+    }
     if(argc<7 || (argc-5)%2)return 2;
     /* MODULE ID SECTOR NEW_IMAGE [VOLUME_PATH PAYLOAD]... */
     setvbuf(stdout,NULL,_IONBF,0);
@@ -103,6 +109,21 @@ int main(int argc,char **argv)
             d.bytes=UINT64_C(48)<<20;
         printf("min=%" PRIu64 " bytes=%" PRIu64 " max=%" PRIu64 " ",p.minimum_bytes,d.bytes,p.maximum_bytes);
     }
+    if(exchange){
+        struct stat st;
+        int src=open(seed,O_RDONLY|O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK);
+        if(src<0||fstat(src,&st)||!S_ISREG(st.st_mode)||st.st_size<=0||st.st_size%sector)return 2;
+        d.bytes=(uint64_t)st.st_size;
+        unsigned char buf[65536];
+        for(uint64_t off=0;off<d.bytes;){
+            size_t n=d.bytes-off<sizeof buf?(size_t)(d.bytes-off):sizeof buf;
+            if(pread(src,buf,n,(off_t)off)!=(ssize_t)n||
+               pwrite(fd,buf,n,(off_t)off)!=(ssize_t)n)return 2;
+            off+=n;
+        }
+        if(close(src))return 2;
+        printf("seed_bytes=%" PRIu64 " ",d.bytes);
+    }
     if(!d.bytes || d.bytes>INT64_MAX || d.bytes%sector ||
        ftruncate(d.fd,(off_t)d.bytes))return 2;
     IfsFsHostRuntimeV2 h={.abi_version=2,.structure_bytes=sizeof h,
@@ -112,19 +133,26 @@ int main(int argc,char **argv)
         .monotonic_ns=mono,.realtime_ns=real,.random_bytes=entropy};
     if(!ifs_fs_host_v2_valid(&h))return 2;
     uint32_t variant=0;
-    int blank=c->probe(&h,&variant);
-    if(blank!=IFS_FS_NOT_FOUND || d.writes || d.violation){
-        printf("FAILED:blank:%d:%d\n",blank,d.violation);return 1;
+    if(exchange){
+        TRY("probe-existing",c->probe(&h,&variant));
+        if(d.writes)return 1;
+    }else{
+        int blank=c->probe(&h,&variant);
+        if(blank!=IFS_FS_NOT_FOUND || d.writes || d.violation){
+            printf("FAILED:blank:%d:%d\n",blank,d.violation);return 1;
+        }
+        printf("blank=%d reads=%" PRIu64 " ",blank,d.reads);
+        if(!can_format){puts("NO_DEFAULT_FORMAT");return 3;}
     }
-    printf("blank=%d reads=%" PRIu64 " ",blank,d.reads);
-    if(!can_format){puts("NO_DEFAULT_FORMAT");return 3;}
     h.write_at=write_at;h.flush=flush;
     h.capabilities=IFS_FS_HOST_CLOCK|IFS_FS_HOST_EXCLUSIVE|IFS_FS_HOST_DURABLE;
-    TRY("format",v->format(&h,p.format_variant,
-                           (p.flags&IFS_FS_FORMAT_ACCEPTS_LABEL)?"QA":NULL,0));
-    if(!d.writes)return 1;
-    TRY("probe",c->probe(&h,&variant));
-    if(variant!=p.probe_variant)return 1;
+    if(!exchange){
+        TRY("format",v->format(&h,p.format_variant,
+                               (p.flags&IFS_FS_FORMAT_ACCEPTS_LABEL)?"QA":NULL,0));
+        if(!d.writes)return 1;
+        TRY("probe",c->probe(&h,&variant));
+        if(variant!=p.probe_variant)return 1;
+    }
     if(!strcmp(api->format_id,"swap")){
         if(c->mount||c->header.capabilities!=IFS_FS_CORE_PROBE||p.layout!=IFS_FS_LAYOUT_NO_NAMESPACE)return 1;
         puts("swap signature PASS");close(fd);return dlclose(so)!=0;
@@ -146,7 +174,14 @@ int main(int argc,char **argv)
             const char *path=argv[i];
             FILE *src=fopen(argv[i+1],"rb");
             if(!src || path[0]!='/')return 2;
-            if(!reading)TRY("create",c->create(vol,path,IFS_FS_ENTRY_FILE));
+            if(!reading){
+                if(exchange && i==5){
+                    char leaf[1024];
+                    IfsFsEntryV2 old={.structure_bytes=sizeof old,.name=leaf,.name_capacity=sizeof leaf};
+                    TRY("preexisting",c->stat(vol,path,&old));
+                    if(old.type!=IFS_FS_ENTRY_FILE)return 1;
+                }else TRY("create",c->create(vol,path,IFS_FS_ENTRY_FILE));
+            }
             uint64_t off=0;
             size_t n;
             while((n=fread(part,1,sizeof part,src))){
