@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Real firmware and real independent filesystem payloads; never modifies the
+# host ESP, firmware variables, physical disk, or system signing identity.
+set -euo pipefail
+export LC_ALL=C
+cd "$(dirname "$0")/.."
+out=$1
+id=$2
+driver=$(echo "$out/$id"/*.so)
+test -s "$driver"
+module=$(basename "$driver")
+test -s src/core/boot_x64.efi
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+ovmf=${BOOT_V2_OVMF_DIR:-/usr/share/OVMF}
+test -s "$ovmf/OVMF_CODE_4M.secboot.fd"
+test -s "$ovmf/OVMF_VARS_4M.fd"
+build_efi(){
+    local name=$1
+    gcc -std=gnu11 -Wall -Wextra -Werror -fpic -fshort-wchar -mno-red-zone -fno-stack-protector \
+        -DEFI_FUNCTION_WRAPPER -I/usr/include/efi -I/usr/include/efi/x86_64 \
+        -I/usr/include/efi/protocol -c "tests/common_v2_ovmf_$name.c" -o "$work/$name.o"
+    ld -nostdlib -znocombreloc -T /usr/lib/elf_x86_64_efi.lds -shared -Bsymbolic \
+        /usr/lib/crt0-efi-x86_64.o "$work/$name.o" -L/usr/lib -lefi -lgnuefi -o "$work/$name.so"
+    objcopy -j .text -j .sdata -j .data -j .dynamic -j .dynsym -j .rodata \
+        -j .rel -j .rela -j .reloc --target=efi-app-x86_64 "$work/$name.so" "$work/$name.efi"
+}
+build_efi provision
+build_efi handoff
+cc -std=c11 -Wall -Wextra -Werror tests/common_v2_esl.c src/core/common_v2_elf.c -o "$work/esl"
+openssl req -new -x509 -newkey rsa:2048 -sha256 -nodes -days 2 \
+    -subj '/CN=Disposable BOOT Common V2 qualification/' -keyout "$work/key.pem" -out "$work/cert.pem"
+owner=d822c2b1-26aa-44a4-9b47-409ca837118f
+cert-to-efi-sig-list -g "$owner" "$work/cert.pem" "$work/cert.esl"
+cp "$work/cert.esl" "$work/db.esl"
+"$work/esl" "$driver" >> "$work/db.esl"
+printf 'not ELF but explicitly authenticated\n' > "$work/BAD.so"
+"$work/esl" "$work/BAD.so" >> "$work/db.esl"
+printf 'revoked test image\n' > "$work/REVOKED.so"
+"$work/esl" "$work/REVOKED.so" >> "$work/db.esl"
+"$work/esl" "$work/REVOKED.so" > "$work/dbx.esl"
+for var in db dbx KEK PK; do
+    case "$var" in KEK|PK) esl="$work/cert.esl";; *) esl="$work/$var.esl";; esac
+    sign-efi-sig-list -k "$work/key.pem" -c "$work/cert.pem" "$var" "$esl" "$work/$var.auth"
+done
+sign(){
+    sbsign --key "$work/key.pem" --cert "$work/cert.pem" --output "$2" "$1"
+    sbverify --cert "$work/cert.pem" "$2"
+}
+sign "$work/provision.efi" "$work/launcher-signed.efi"
+sign "$work/handoff.efi" "$work/KERNEL.EFI"
+sign src/core/boot_x64.efi "$work/BOOTX64.EFI"
+esp="$work/esp.img";disk="$work/disk.img"
+truncate -s 64M "$esp";mkfs.fat -F32 "$esp"
+mmd -i "$esp" ::/EFI ::/EFI/BOOT ::/EFI/InfiltratorOS ::/EFI/InfiltratorOS/BOOT ::/EFI/InfiltratorOS/BOOT/drivers_x64
+mcopy -i "$esp" "$work/launcher-signed.efi" ::/EFI/BOOT/BOOTX64.EFI
+mcopy -i "$esp" "$work/BOOTX64.EFI" ::/EFI/InfiltratorOS/BOOT/BOOTX64.EFI
+for var in db dbx KEK PK; do mcopy -i "$esp" "$work/$var.auth" "::/$var.auth";done
+mcopy -i "$esp" "$driver" "::/EFI/InfiltratorOS/BOOT/drivers_x64/$module"
+mcopy -i "$esp" "$work/BAD.so" "$work/REVOKED.so" ::/EFI/InfiltratorOS/BOOT/drivers_x64/
+printf 'not trusted\n' > "$work/UNTRUSTED.so"
+mcopy -i "$esp" "$work/UNTRUSTED.so" ::/EFI/InfiltratorOS/BOOT/drivers_x64/
+path=/KERNEL.EFI
+if [[ $id == cpm ]]; then path=/00/KERNEL.EFI; fi
+target=$work/test.img
+"$out/create" "$driver" "$id" 512 "$target" "$path" "$work/KERNEL.EFI"
+"$out/check" "$driver" "$id" "$target" "$work/KERNEL.EFI" "$path" 512
+bytes=$(stat -c %s "$target")
+test "$((bytes%512))" = 0
+end=$((133120+bytes/512-1))
+truncate -s "$(((end+4096)*512))" "$disk"
+sgdisk --clear --set-alignment=1 --new=1:2048:133119 --typecode=1:ef00 \
+       --new=2:133120:"$end" --typecode=2:0700 "$disk"
+uuid=$(sgdisk --info=2 "$disk" | awk '/Partition unique GUID: / {print $4}')
+[[ $uuid =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]
+loader=$(printf '%s' "$path" | tr / '\\')
+cat > "$work/boot.conf" <<CONFIG
+timeout 2
+log_level 4
+startup_diagnostics on
+use_nvram false
+textonly true
+scanfor manual,internal,external
+dont_scan_files +,EFI/BOOT/bootx64.efi
+showtools about,reboot
+default_selection "Released media handoff"
+menuentry "Released media handoff" {
+    volume $uuid
+    loader $loader
+}
+CONFIG
+mcopy -i "$esp" "$work/boot.conf" ::/EFI/InfiltratorOS/BOOT/boot.conf
+dd if="$esp" of="$disk" bs=1M seek=1 conv=notrunc status=none
+dd if="$target" of="$disk" bs=1M seek=65 conv=sparse,notrunc status=none
+cp "$ovmf/OVMF_VARS_4M.fd" "$work/vars.fd"
+qemu=(
+ qemu-system-x86_64 -machine q35,smm=on,accel=tcg -cpu max -m 1024
+ -global driver=cfi.pflash01,property=secure,value=on
+ # Debian's Secure Boot OVMF disables the standard memory-attribute
+ # protocol by default; explicitly retain the protocol in this test VM.
+ -fw_cfg name=opt/org.tianocore/UninstallMemAttrProtocol,string=no
+ -display none -monitor none -net none -no-reboot
+ -drive "if=pflash,format=raw,readonly=on,file=$ovmf/OVMF_CODE_4M.secboot.fd"
+ -drive "if=pflash,format=raw,file=$work/vars.fd"
+ -drive "file=$disk,format=raw,if=none,id=disk"
+ -device isa-debug-exit,iobase=0xf4,iosize=0x04
+ -device nvme,drive=disk,serial=common-v2-test
+)
+run(){
+    local phase=$1 limit=$2 status=0
+    timeout "$limit" "${qemu[@]}" -serial "file:$work/$phase.log" || status=$?
+    echo "$phase exit $status"
+    if [[ $phase == boot ]]; then boot_status=$status; else test "$status" = 0; fi
+}
+run enroll 60
+run boot 80
+dd if="$disk" of="$work/after.img" bs=1M skip=1 count=64 status=none
+if ! mcopy -i "$work/after.img" ::/EFI/InfiltratorOS/BOOT/BOOT.log "$work/BOOT.log"; then
+    tail -n 120 "$work/"{enroll,boot}.log >&2 || true
+    echo 'BOOT did not write its log under enrolled OVMF' >&2;exit 1
+fi
+iconv -f UTF-16LE -t UTF-8 "$work/BOOT.log" > "$work/log.txt"
+cat "$work/log.txt"
+tail -n 100 "$work/boot.log" || true
+grep -aFq 'V2 test Secure Boot active' "$work/boot.log"
+grep -Fq "Common V2 authenticated reader: $module" "$work/log.txt"
+grep -Fq 'Common V2 module rejected: BAD.so' "$work/log.txt"
+grep -Fq 'Common V2 module rejected: REVOKED.so' "$work/log.txt"
+grep -Fq 'Common V2 module rejected: UNTRUSTED.so' "$work/log.txt"
+grep -Fiq "Launching 'KERNEL.EFI'" "$work/log.txt"
+grep -aFq 'KERNEL_RECEIVED_UEFI_MEMORY_MAP_AND_EXITED_BOOT_SERVICES' "$work/boot.log"
+test "$boot_status" = 33
+mode=Common-V2
+if ! grep -Fq 'Common V2 mounted volume on handle' "$work/log.txt"; then
+    case "$id" in fat12|fat16|fat32) mode=firmware-FAT;; *) exit 1;; esac
+fi
+cmp -n "$bytes" "$target" "$disk" 0 $((65*1024*1024))
+echo "HANDOFF_PASS $id $mode verified kernel exit and unchanged $bytes bytes"
