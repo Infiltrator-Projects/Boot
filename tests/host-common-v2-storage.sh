@@ -8,3 +8,5 @@ cc -std=c11 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protect
 test -z "$(nm -u "$tmp/storage.o")"
 cc -std=c11 -Wall -Wextra -Werror tests/common_v2_storage_test.c "$tmp/storage.o" -o "$tmp/test"
 "$tmp/test"
+cc -std=c11 -O2 -Wall -Wextra -Werror tests/common_v2_uefi_pool_test.c -o "$tmp/pool"
+"$tmp/pool"
