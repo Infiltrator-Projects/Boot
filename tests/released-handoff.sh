@@ -7,6 +7,8 @@ export LC_ALL=C
 cd "$(dirname "$0")/.."
 out=$1
 id=$2
+sector=${BOOT_V2_SECTOR:-512}
+[[ $sector == 512 || $sector == 4096 ]]
 driver=$(echo "$out/$id"/*.so)
 test -s "$driver"
 module=$(basename "$driver")
@@ -90,17 +92,28 @@ if [[ $id == cpm ]]; then path=/00/KERNEL.EFI; fi
 target=$work/test.img
 args=("$path" "$work/KERNEL.EFI")
 if [[ -n $kernel ]]; then args+=(/RAMDISK "$work/initramfs"); fi
-"$out/create" "$driver" "$id" 512 "$target" "${args[@]}"
+"$out/create" "$driver" "$id" "$sector" "$target" "${args[@]}"
 if [[ -z $kernel ]]; then
-    "$out/check" "$driver" "$id" "$target" "$work/KERNEL.EFI" "$path" 512
+    "$out/check" "$driver" "$id" "$target" "$work/KERNEL.EFI" "$path" "$sector"
 fi
 bytes=$(stat -c %s "$target")
-test "$((bytes%512))" = 0
-end=$((133120+bytes/512-1))
-truncate -s "$(((end+4096)*512))" "$disk"
-sgdisk --clear --set-alignment=1 --new=1:2048:133119 --typecode=1:ef00 \
-       --new=2:133120:"$end" --typecode=2:0700 "$disk"
-uuid=$(sgdisk --info=2 "$disk" | awk '/Partition unique GUID: / {print $4}')
+test "$((bytes%sector))" = 0
+if [[ $sector == 4096 ]]; then
+    # Keep the firmware ESP independent of the native 4Kn data namespace.
+    truncate -s 67M "$disk"
+    sgdisk --clear --set-alignment=1 --new=1:2048:133119 --typecode=1:ef00 "$disk"
+    data_disk="$work/4kn.img"
+    data_offset=1
+    uuid=$(python3 tests/uefi-4kn.py "$bytes" "$data_disk")
+else
+    data_disk=$disk
+    data_offset=65
+    end=$((133120+bytes/512-1))
+    truncate -s "$(((end+4096)*512))" "$disk"
+    sgdisk --clear --set-alignment=1 --new=1:2048:133119 --typecode=1:ef00 \
+           --new=2:133120:"$end" --typecode=2:0700 "$disk"
+    uuid=$(sgdisk --info=2 "$disk" | awk '/Partition unique GUID: / {print $4}')
+fi
 [[ $uuid =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]
 loader=$(printf '%s' "$path" | tr / '\\')
 cat > "$work/boot.conf" <<CONFIG
@@ -127,7 +140,7 @@ fi
 echo '}' >> "$work/boot.conf"
 mcopy -i "$esp" "$work/boot.conf" ::/EFI/InfiltratorOS/BOOT/boot.conf
 dd if="$esp" of="$disk" bs=1M seek=1 conv=notrunc status=none
-dd if="$target" of="$disk" bs=1M seek=65 conv=sparse,notrunc status=none
+dd if="$target" of="$data_disk" bs=1M seek="$data_offset" conv=sparse,notrunc status=none
 cp "$ovmf/OVMF_VARS_4M.fd" "$work/vars.fd"
 qemu=(
  qemu-system-x86_64 -machine q35,smm=on,accel=tcg -cpu max -m 1024
@@ -142,6 +155,13 @@ qemu=(
  -device isa-debug-exit,iobase=0xf4,iosize=0x04
  -device nvme,drive=disk,serial=common-v2-test
 )
+if [[ $sector == 4096 ]]; then
+    qemu+=(
+        -drive "file=$data_disk,format=raw,if=none,id=data4k"
+        -device nvme,serial=storage-4kn,id=native4k
+        -device nvme-ns,drive=data4k,bus=native4k,nsid=1,logical_block_size=4096,physical_block_size=4096
+    )
+fi
 run(){
     local phase=$1 limit=$2 status=0
     timeout "$limit" "${qemu[@]}" -serial "file:$work/$phase.log" || status=$?
@@ -182,5 +202,5 @@ mode=Common-V2
 if ! grep -Fq 'Common V2 mounted volume on handle' "$work/log.txt"; then
     case "$id" in fat12|fat16|fat32) mode=firmware-FAT;; *) exit 1;; esac
 fi
-cmp -n "$bytes" "$target" "$disk" 0 $((65*1024*1024))
-echo "$verdict $id $mode verified execution and unchanged $bytes bytes"
+cmp -n "$bytes" "$target" "$data_disk" 0 $((data_offset*1024*1024))
+echo "$verdict $id $mode verified execution and unchanged $bytes bytes sector=$sector"
