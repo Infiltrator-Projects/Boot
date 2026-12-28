@@ -49,6 +49,12 @@ if [[ $fs == hfs ]]; then
     map=$(od --endian=big -An -tu2 -j 1038 -N2 disk.img)
     test "$((map * 512))" -ge 4096
     echo "HFS volume bitmap offset=$((map * 512))"
+elif [[ $fs == omfs ]]; then
+    block=$(od --endian=big -An -tu4 -j 276 -N4 disk.img)
+    sys=$(od --endian=big -An -tu4 -j 284 -N4 disk.img)
+    test "$block" -eq 4096
+    test "$sys" -eq "$((sector < 2048 ? 2048 : sector))"
+    echo "OMFS allocation block=$block system block=$sys"
 elif [[ $fs == udf ]]; then
     block=$(od --endian=little -An -tu4 -j "$((97 * (sector < 2048 ? 2048 : sector) + 212))" -N4 disk.img)
     test "$block" -eq "$((sector < 2048 ? 2048 : sector))"

@@ -3,11 +3,11 @@ name: Inspect candidate filesystem packages for BOOT
 on:
   push:
     branches: [main]
-    paths: ['tests/inspect-release.sh', '.github/workflows/inspect-releases.yml']
+    paths: ['tests/inspect-release.sh', 'tests/qualified-releases.tsv', '.github/workflows/inspect-releases.yml']
   workflow_dispatch:
     inputs:
       repositories:
-        description: Space-separated project names or changed for all newer releases
+        description: Space-separated project names or changed to verify all pins and list candidates
         default: changed
         required: true
         type: string

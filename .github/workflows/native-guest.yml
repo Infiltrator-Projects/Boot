@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ['swap', 'bcachefs', 'reiserfs nilfs2', 'qnx4 qnx6', 'omfs bfs', 'udf', 'adfs efs', 'befs', 'hfs', 'hfsplus', 'sysv hpfs', 'ofs', 'ffs']
+        group: ['swap', 'bcachefs', 'reiserfs nilfs2', 'qnx4 qnx6', 'omfs', 'bfs', 'udf', 'adfs efs', 'befs', 'hfs', 'hfsplus', 'sysv hpfs', 'ofs', 'ffs']
     steps:
       - uses: actions/checkout@v4
         with:
