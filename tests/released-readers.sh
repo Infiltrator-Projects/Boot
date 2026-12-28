@@ -42,14 +42,14 @@ for id in "${ids[@]}"; do
     "$out/check" "$driver" "$id"
     path=/KERNEL.EFI
     if [[ $id == cpm ]]; then path=/00/KERNEL.EFI; fi
-    for sector in 512 4096; do
+    for sector in 512 512e 4096; do
         img=$here/volume.img
         "$out/create" "$driver" "$id" "$sector" "$img" "$path" "$out/random.bin"
         if [[ $id != swap && $id != swap0 ]]; then
             "$out/check" "$driver" "$id" "$img" "$out/random.bin" "$path" "$sector"
         fi
         rm "$img"
-        media_variants "$id" "$sector"
+        media_variants "$id" "${sector%e}"
         for variant in "${variants[@]}"; do
             echo "$id variant=$variant sector=$sector"
             BOOT_TEST_FORMAT_VARIANT=$variant "$out/create" "$driver" "$id" "$sector" "$img" "$path" "$out/random.bin"

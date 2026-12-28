@@ -44,7 +44,21 @@ case "$id" in
         esac
         ;;
 esac
-"$out/create" "$out/$id/"*.so "$id" "$sector" "$PWD/disk.img" "$file" "$out/random.bin"
+# Send the same logical and physical geometry to the hosted formatter,
+# virtual disk and freestanding reader for a real 512e exchange.
+host_sector=$sector
+if [[ $sector:$physical == 512:4096 ]]; then host_sector=512e; fi
+# An additional portability case moves a 4Kn-formatted volume to a
+# 512e Linux device, then reopens it through BOOT at its original 4Kn
+# geometry. This is recorded separately from a direct 4Kn Linux mount.
+if [[ ${5:-} == transfer ]]; then
+    [[ $host_sector == 512e ]]
+    host_sector=4096
+    echo "Transfer 4Kn provider -> 512e Linux -> 4Kn BOOT"
+elif [[ $# != 4 && $# != 3 ]]; then
+    exit 2
+fi
+"$out/create" "$out/$id/"*.so "$id" "$host_sector" "$PWD/disk.img" "$file" "$out/random.bin"
 if [[ $fs == hfs ]]; then
     map=$(od --endian=big -An -tu2 -j 1038 -N2 disk.img)
     test "$((map * 512))" -ge 4096
@@ -244,7 +258,7 @@ grep -F "GUEST_GEOMETRY logical=$sector physical=$physical" serial.log
 case "$id" in
     swap)
         grep -F "KERNEL_SWAP_PASS $id $sector" serial.log
-        "$out/create" --exchange disk.img "$out/$id/"*.so "$id" "$sector" reread.img /unused "$out/random.bin"
+        "$out/create" --exchange disk.img "$out/$id/"*.so "$id" "$host_sector" reread.img /unused "$out/random.bin"
         ;;
     *)
         grep -F "KERNEL_READ_PASS $id $sector" serial.log
@@ -254,9 +268,13 @@ case "$id" in
         fi
         if [[ $mode == write ]]; then
             grep -F "KERNEL_WRITE_PASS $id $sector" serial.log
-            "$out/check" "$out/$id/"*.so "$id" disk.img "$out/random.bin" /FROMOS.BIN "$sector"
+            "$out/check" "$out/$id/"*.so "$id" disk.img "$out/random.bin" /FROMOS.BIN "$host_sector"
         fi
-        "$out/check" "$out/$id/"*.so "$id" disk.img "$out/random.bin" "$file" "$sector"
+        "$out/check" "$out/$id/"*.so "$id" disk.img "$out/random.bin" "$file" "$host_sector"
         ;;
 esac
-echo "GUEST_EXCHANGE_PASS $id variant=${BOOT_TEST_FORMAT_VARIANT:-default} mode=$mode logical=$sector physical=$physical"
+if [[ ${5:-} == transfer ]]; then
+    echo "GUEST_TRANSFER_PASS $id 4Kn -> 512e -> 4Kn"
+    exit 0
+fi
+echo "GUEST_EXCHANGE_PASS $id variant=${BOOT_TEST_SYSV_SELECTOR:-${BOOT_TEST_FORMAT_VARIANT:-default}} mode=$mode logical=$sector physical=$physical"

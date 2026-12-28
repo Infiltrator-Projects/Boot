@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ['swap', 'bcachefs', 'reiserfs nilfs2', 'qnx4 qnx6', 'omfs', 'bfs', 'udf', 'adfs efs', 'befs', 'hfs', 'hfsplus', 'sysv hpfs', 'ofs', 'ffs']
+        group: ['swap', 'bcachefs', 'reiserfs nilfs2', 'qnx4', 'qnx6', 'omfs', 'bfs', 'udf', 'adfs efs', 'befs', 'hfs', 'hfsplus', 'sysv', 'hpfs', 'ofs', 'ffs']
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,7 +38,7 @@ jobs:
           opts=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
           sudo apt-get "${opts[@]}" update
           sudo apt-get "${opts[@]}" install -y --no-install-recommends $packages
-          printf '| Driver | Variant | Logical | Physical | Result |\n|---|---|---:|---:|---|\n' >> "$GITHUB_STEP_SUMMARY"
+          printf '| Driver | Variant | Guest logical | Guest physical | Result |\n|---|---|---:|---:|---|\n' >> "$GITHUB_STEP_SUMMARY"
           failed=0
           for id in $IDS; do
             variants=(default)
@@ -46,11 +46,25 @@ jobs:
               ofs) variants+=(2 4) ;;
               ffs) variants+=(3 5) ;;
               hfsplus) variants+=(4 5 5j 5f 5jf) ;;
+              qnx6) variants+=(2 4 5 6 7 8 9) ;;
+              # Native R4/R2 LE and BE layouts at all three block widths.
+              # The default already exercises selector 1.
+              sysv) variants+=({2..12}) ;;
             esac
             for variant in "${variants[@]}"; do
-              unset BOOT_TEST_FORMAT_VARIANT
-              if [[ $variant != default ]]; then export BOOT_TEST_FORMAT_VARIANT=$variant; fi
-              for geometry in 512:512 512:4096 4096:4096; do
+              unset BOOT_TEST_FORMAT_VARIANT BOOT_TEST_SYSV_SELECTOR
+              geometries=(512:512 512:4096 4096:4096)
+              if [[ $variant != default ]]; then
+                if [[ $id == sysv ]]; then
+                  export BOOT_TEST_SYSV_SELECTOR=$variant
+                else
+                  export BOOT_TEST_FORMAT_VARIANT=$variant
+                fi
+                # QNX6 rejects allocation blocks smaller than a sector
+                # before any write. The consumer lifecycle tests assert it.
+                if [[ $id == qnx6 && $variant != 2 ]]; then geometries=(512:512 512:4096); fi
+              fi
+              for geometry in "${geometries[@]}"; do
                 IFS=: read -r sector physical <<< "$geometry"
                 echo "::group::$id $variant logical=$sector physical=$physical"
                 result=PASS
@@ -63,5 +77,18 @@ jobs:
                 echo "::endgroup::"
               done
             done
+            # Keep direct Linux failures above, even if this exchange works.
+            case "$id" in
+              omfs|adfs|qnx4|qnx6|bfs|efs|sysv|hpfs)
+                unset BOOT_TEST_FORMAT_VARIANT BOOT_TEST_SYSV_SELECTOR
+                result=PASS
+                if ! bash tests/native/guest.sh "$out" "$id" 512 4096 transfer; then
+                  echo "::error::Failed $id 4Kn to 512e and back to 4Kn"
+                  failed=1
+                  result=FAIL
+                fi
+                printf '| %s | 4Kn transfer | 512 | 4096 | %s |\n' "$id" "$result" >> "$GITHUB_STEP_SUMMARY"
+                ;;
+            esac
           done
           exit "$failed"

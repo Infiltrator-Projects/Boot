@@ -15,7 +15,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "released_sysv.h"
-typedef struct {int fd;uint64_t bytes;uint32_t sector;} Media;
+typedef struct {int fd;uint64_t bytes;uint32_t sector,physical;} Media;
 static unsigned char *load(const char *path,size_t *n)
 {
     FILE *f=fopen(path,"rb");assert(f);
@@ -43,7 +43,7 @@ static void release(void *ctx,void *p,size_t n)
 static int geometry(void *ctx,BootV2Geometry *g)
 {
     Media *m=ctx;
-    *g=(BootV2Geometry){m->bytes/m->sector-1,1,m->sector,m->sector,1,1};
+    *g=(BootV2Geometry){m->bytes/m->sector-1,1,m->sector,m->physical,1,1};
     return 0;
 }
 static int read_media(void *ctx,uint32_t media_id,uint64_t off,void *p,uint32_t n)
@@ -77,12 +77,14 @@ int main(int argc,char **argv)
     }
     assert(core);
     Media media={.fd=open(argv[3],O_RDONLY),.sector=(uint32_t)strtoul(argv[6],NULL,10)};
+    media.physical=!strcmp(argv[6],"512e")?4096u:media.sector;
     struct stat st;assert(media.fd>=0&&!fstat(media.fd,&st)&&S_ISREG(st.st_mode)&&st.st_size>0);
     media.bytes=(uint64_t)st.st_size;assert(media.sector&&!(media.bytes%media.sector));
     BootV2Backend backend={.context=&media,.geometry=geometry,.read=read_media,.allocate=allocate,.release=release_pool};
     BootV2Storage storage={0};IfsFsHostRuntimeV2 host={0};void *volume=NULL;uint32_t variant=0;
     assert(!boot_v2_storage_init(&storage,&backend,1024*1024,0));
     assert(boot_v2_host_init(&host,&storage)==IFS_FS_OK);
+    assert(host.logical_sector_bytes==media.sector&&host.physical_sector_bytes==media.physical);
     const unsigned selector=sysv_selector(argv[2]);
     sysv_options(&host,selector);
     assert(core->probe(&host,&variant)==IFS_FS_OK);
@@ -131,6 +133,6 @@ int main(int argc,char **argv)
     assert(core->unmount(volume)==IFS_FS_OK);
     assert(!storage.allocations);
     boot_v2_storage_close(&storage);close(media.fd);boot_v2_elf_unload(&elf_host,&image);free(want);
-    printf("BOOT real %s probe/mount/list/stat/read/unmount PASS, sector=%u\n",argv[2],media.sector);
+    printf("BOOT real %s probe/mount/list/stat/read/unmount PASS, sector=%u physical=%u\n",argv[2],media.sector,media.physical);
     return 0;
 }

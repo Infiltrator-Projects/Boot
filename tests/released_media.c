@@ -82,6 +82,8 @@ int main(int argc,char **argv)
     setvbuf(stdout,NULL,_IONBF,0);
     const uint32_t sector=(uint32_t)strtoul(argv[3],NULL,10);
     if(sector!=512 && sector!=4096)return 2;
+    const uint32_t physical=!strcmp(argv[3],"512e")?4096u:sector;
+    printf("logical=%u physical=%u ",sector,physical);
     void *so=dlopen(argv[1],RTLD_LOCAL|RTLD_NOW);
     if(!so){fprintf(stderr,"%s\n",dlerror());return 2;}
     void *sym=dlsym(so,IFS_FS_COMMON_EXPORT_V2);
@@ -136,7 +138,7 @@ int main(int argc,char **argv)
        ftruncate(d.fd,(off_t)d.bytes))return 2;
     IfsFsHostRuntimeV2 h={.abi_version=2,.structure_bytes=sizeof h,
         .capabilities=IFS_FS_HOST_READ_ONLY|IFS_FS_HOST_CLOCK,.context=&d,
-        .volume_bytes=d.bytes,.logical_sector_bytes=sector,.physical_sector_bytes=sector,
+        .volume_bytes=d.bytes,.logical_sector_bytes=sector,.physical_sector_bytes=physical,
         .maximum_transfer_bytes=1048576,.read_at=read_at,.allocate=allocate,.release=release,
         .monotonic_ns=mono,.realtime_ns=real,.random_bytes=entropy};
     if(!ifs_fs_host_v2_valid(&h))return 2;
@@ -244,6 +246,27 @@ int main(int argc,char **argv)
                 IfsFsEntryV2 dir={.structure_bytes=sizeof dir,.name=dirname,.name_capacity=sizeof dirname};
                 TRY("directory",c->stat(vol,dirs[i],&dir));
                 if(dir.type!=IFS_FS_ENTRY_DIRECTORY)return 1;
+            }
+            /* Resolve the actual EFI payload beyond the first directory
+             * block. PFS has 1004 entry bytes per DB and SFS has 4072
+             * per OBJC. The preceding entries have 107-byte native names. */
+            unsigned preceding=!strcmp(argv[2],"pfs3")?8u:
+                (!strcmp(argv[2],"sfs")||!strcmp(argv[2],"sfs2"))?31u:0u;
+            if(preceding){
+                if(!reading){
+                    char path[118]="/EFI/BOOT/";
+                    memset(path+10,'X',107);path[117]=0;
+                    for(unsigned j=0;j<preceding;j++){
+                        path[10]=(char)('A'+j/26);path[11]=(char)('A'+j%26);
+                        TRY("directory-growth",c->create(vol,path,IFS_FS_ENTRY_FILE));
+                    }
+                }else{
+                    char leaf[128];
+                    IfsFsEntryV2 item={.structure_bytes=sizeof item,.name=leaf,.name_capacity=sizeof leaf};
+                    TRY("kernel-position",c->directory_entry(vol,"/EFI/BOOT",preceding,&item));
+                    if(item.type!=IFS_FS_ENTRY_FILE||strcmp(leaf,"KERNEL.EFI"))return 1;
+                    printf("CHAINED_BOOT_DIRECTORY_PASS %s preceding=%u ",argv[2],preceding);
+                }
             }
         }
         for(int i=5;i<argc;i+=2){
