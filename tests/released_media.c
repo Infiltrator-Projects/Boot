@@ -98,6 +98,9 @@ int main(int argc,char **argv)
         TRY("profile",f->get_default(&p));
         if(!ifs_fs_format_profile_v2_valid(&p))return 2;
         d.bytes=p.recommended_bytes;
+        if(getenv("BOOT_LARGE_PAYLOAD")&&d.bytes<(UINT64_C(48)<<20)&&
+           (!p.maximum_bytes||p.maximum_bytes>=(UINT64_C(48)<<20)))
+            d.bytes=UINT64_C(48)<<20;
         printf("min=%" PRIu64 " bytes=%" PRIu64 " max=%" PRIu64 " ",p.minimum_bytes,d.bytes,p.maximum_bytes);
     }
     if(!d.bytes || d.bytes>INT64_MAX || d.bytes%sector ||

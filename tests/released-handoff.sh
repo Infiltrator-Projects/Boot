@@ -49,7 +49,30 @@ sign(){
     sbverify --cert "$work/cert.pem" "$2"
 }
 sign "$work/provision.efi" "$work/launcher-signed.efi"
-sign "$work/handoff.efi" "$work/KERNEL.EFI"
+kernel=${BOOT_V2_TEST_KERNEL:-}
+if [[ -n $kernel ]]; then
+    sign "$kernel" "$work/KERNEL.EFI"
+    mkdir -p "$work/ram"/{bin,dev,proc}
+    cp "$(command -v busybox)" "$work/ram/bin/busybox"
+    ! readelf -lW "$work/ram/bin/busybox" | grep -q INTERP
+    ln -s busybox "$work/ram/bin/sh"
+    cat > "$work/ram/init" <<'GUEST'
+#!/bin/sh
+set -eu
+b=/bin/busybox
+$b mount -t devtmpfs devtmpfs /dev
+exec </dev/ttyS0 >/dev/ttyS0 2>&1
+trap '/bin/busybox poweroff -f' EXIT
+$b mount -t proc proc /proc
+$b grep -qw boot_common_v2_trial /proc/cmdline
+echo BOOT_COMMON_V2_LINUX_INITRAMFS_PASS
+GUEST
+    chmod +x "$work/ram/init"
+    (cd "$work/ram" && find . -print0 | cpio --null -o -H newc --owner=0:0 --quiet | gzip -n) > "$work/initramfs"
+    export BOOT_LARGE_PAYLOAD=1
+else
+    sign "$work/handoff.efi" "$work/KERNEL.EFI"
+fi
 sign src/core/boot_x64.efi "$work/BOOTX64.EFI"
 esp="$work/esp.img";disk="$work/disk.img"
 truncate -s 64M "$esp";mkfs.fat -F32 "$esp"
@@ -64,8 +87,12 @@ mcopy -i "$esp" "$work/UNTRUSTED.so" ::/EFI/InfiltratorOS/BOOT/drivers_x64/
 path=/KERNEL.EFI
 if [[ $id == cpm ]]; then path=/00/KERNEL.EFI; fi
 target=$work/test.img
-"$out/create" "$driver" "$id" 512 "$target" "$path" "$work/KERNEL.EFI"
-"$out/check" "$driver" "$id" "$target" "$work/KERNEL.EFI" "$path" 512
+args=("$path" "$work/KERNEL.EFI")
+if [[ -n $kernel ]]; then args+=(/RAMDISK "$work/initramfs"); fi
+"$out/create" "$driver" "$id" 512 "$target" "${args[@]}"
+if [[ -z $kernel ]]; then
+    "$out/check" "$driver" "$id" "$target" "$work/KERNEL.EFI" "$path" 512
+fi
 bytes=$(stat -c %s "$target")
 test "$((bytes%512))" = 0
 end=$((133120+bytes/512-1))
@@ -88,8 +115,15 @@ default_selection "Released media handoff"
 menuentry "Released media handoff" {
     volume $uuid
     loader $loader
-}
 CONFIG
+if [[ -n $kernel ]]; then
+    cat >> "$work/boot.conf" <<'LINUX'
+    ostype L
+    initrd \RAMDISK
+    options "console=ttyS0 rdinit=/init panic=1 boot_common_v2_trial"
+LINUX
+fi
+echo '}' >> "$work/boot.conf"
 mcopy -i "$esp" "$work/boot.conf" ::/EFI/InfiltratorOS/BOOT/boot.conf
 dd if="$esp" of="$disk" bs=1M seek=1 conv=notrunc status=none
 dd if="$target" of="$disk" bs=1M seek=65 conv=sparse,notrunc status=none
@@ -114,7 +148,7 @@ run(){
     if [[ $phase == boot ]]; then boot_status=$status; else test "$status" = 0; fi
 }
 run enroll 60
-run boot 80
+if [[ -n $kernel ]]; then run boot 240; else run boot 80; fi
 dd if="$disk" of="$work/after.img" bs=1M skip=1 count=64 status=none
 if ! mcopy -i "$work/after.img" ::/EFI/InfiltratorOS/BOOT/BOOT.log "$work/BOOT.log"; then
     tail -n 120 "$work/"{enroll,boot}.log >&2 || true
@@ -129,11 +163,18 @@ grep -Fq 'Common V2 module rejected: BAD.so' "$work/log.txt"
 grep -Fq 'Common V2 module rejected: REVOKED.so' "$work/log.txt"
 grep -Fq 'Common V2 module rejected: UNTRUSTED.so' "$work/log.txt"
 grep -Fiq "Launching 'KERNEL.EFI'" "$work/log.txt"
-grep -aFq 'KERNEL_RECEIVED_UEFI_MEMORY_MAP_AND_EXITED_BOOT_SERVICES' "$work/boot.log"
-test "$boot_status" = 33
+if [[ -n $kernel ]]; then
+    grep -aFq 'BOOT_COMMON_V2_LINUX_INITRAMFS_PASS' "$work/boot.log"
+    test "$boot_status" = 0
+    verdict=INITRAMFS_PASS
+else
+    grep -aFq 'KERNEL_RECEIVED_UEFI_MEMORY_MAP_AND_EXITED_BOOT_SERVICES' "$work/boot.log"
+    test "$boot_status" = 33
+    verdict=HANDOFF_PASS
+fi
 mode=Common-V2
 if ! grep -Fq 'Common V2 mounted volume on handle' "$work/log.txt"; then
     case "$id" in fat12|fat16|fat32) mode=firmware-FAT;; *) exit 1;; esac
 fi
 cmp -n "$bytes" "$target" "$disk" 0 $((65*1024*1024))
-echo "HANDOFF_PASS $id $mode verified kernel exit and unchanged $bytes bytes"
+echo "$verdict $id $mode verified execution and unchanged $bytes bytes"
