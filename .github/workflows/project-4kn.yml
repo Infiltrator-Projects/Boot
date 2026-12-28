@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Project kernel on 4096-byte filesystem volumes
+on:
+  push:
+    branches: [qualification/project-4kn]
+    paths:
+      - '.github/workflows/project-4kn.yml'
+      - 'tests/released*'
+      - 'tests/common_v2_ovmf_handoff.c'
+      - 'tests/qualified-releases.tsv'
+      - 'src/core/common_v2*'
+      - 'tests/common_v2_uefi_pool_test.c'
+      - 'tests/common_v2_media_test.c'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  project:
+    strategy:
+      fail-fast: false
+      matrix:
+        ids: ["adfs ext3 hfs ocfs2 swap exfat","apfs ext4 hfsplus ofs sysv","bfs f2fs hpfs omfs udf","bcachefs fat12 jfs pfs3 ufs1","befs fat16 minix1 qnx4 ufs2","btrfs fat32 minix2 qnx6 vmfs","cpm ffs minix3 reiserfs vmfs6","efs fosfat nilfs2 sfs xfs","ext2 gfs2 ntfs sfs2 zfs"]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 38
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Infiltrator-Projects/Libraries
+          ref: 7144c0112fef8938c61a75549ba0ca692bb97206
+          path: .common-v2
+          persist-credentials: false
+      - name: Verify packages, reformat, write, remount and read through BOOT
+        env:
+          IDS: ${{ matrix.ids }}
+        run: |
+          bash tests/host-common-v2-storage.sh
+          mkdir "$RUNNER_TEMP/drivers"
+          test "$(git hash-object "$PWD/.common-v2/include/infiltratr/filesystem_module_v2.h")" = 90730b68a53ecf6a6e304c789501f29c17c728c7
+          COMMON_INCLUDE_DIR="$PWD/.common-v2/include" bash tests/released-readers.sh "$RUNNER_TEMP/drivers" $IDS
+      - name: Build BOOT and provision disposable firmware
+        run: |
+          opts=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+          sudo apt-get "${opts[@]}" -o Acquire::http::Timeout=25 update
+          sudo apt-get "${opts[@]}" install -y --no-install-recommends build-essential gnu-efi binutils qemu-system-x86 dosfstools mtools gdisk efitools sbsigntool openssl
+          make COMMON_V2_INCLUDE="$PWD/.common-v2/include" gnuefi
+          curl -fsSL --retry 3 https://deb.debian.org/debian/pool/main/e/edk2/ovmf_2025.02-8+deb13u1_all.deb -o /tmp/ovmf-v2.deb
+          echo '78e0d54df11fc77406cb7a0bc9a39e5bca6d1cbe06556b91d9a73491c52decdf  /tmp/ovmf-v2.deb' | sha256sum -c -
+          dpkg-deb -x /tmp/ovmf-v2.deb "$RUNNER_TEMP/ovmf-v2"
+          echo "BOOT_V2_OVMF_DIR=$RUNNER_TEMP/ovmf-v2/usr/share/OVMF" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52246684827
+          name: project-efi-stub
+          path: ${{ runner.temp }}/kernel
+      - name: Verify the project image and prepare the early userspace test
+        run: |
+          (cd "$RUNNER_TEMP/kernel" && sha256sum -c SHA256SUMS)
+          echo "395e76efdc1306bdff7e0cb13fdd6dc22de8b6f7dcae109326a803cf9a061239  $RUNNER_TEMP/kernel/kernel.efi" | sha256sum -c -
+          test "$(cat "$RUNNER_TEMP/kernel/kernel.source")" = 40bbfad006be81af89b7200314be5f4bce1c7ff4
+          echo "BOOT_V2_TEST_KERNEL=$RUNNER_TEMP/kernel/kernel.efi" >> "$GITHUB_ENV"
+          echo "BOOT_V2_EXPECT_RELEASE=$(cat "$RUNNER_TEMP/kernel/kernel.release")" >> "$GITHUB_ENV"
+          sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3 install -y --no-install-recommends busybox-static cpio
+      - name: Boot signed kernel from each volume, exit firmware and check unchanged target
+        env:
+          IDS: ${{ matrix.ids }}
+        run: |
+          failed=0
+          for id in $IDS; do
+            case $id in swap) echo 'Swap1 has no namespace'; continue;; cpm) echo 'The selected PCW180 volume cannot hold the kernel and initramfs.'; continue;; esac
+            echo "::group::$id"
+            if [[ "$IDS" == "bfs f2fs hpfs omfs udf" ]]; then
+              if ! BOOT_V2_SECTOR=512 bash tests/released-handoff.sh "$RUNNER_TEMP/drivers" "$id"; then
+                echo "::error::Project 512 verification failed $id"
+                failed=1
+              fi
+            fi
+            if ! BOOT_V2_SECTOR=4096 bash tests/released-handoff.sh "$RUNNER_TEMP/drivers" "$id"; then
+              echo "::error::Project kernel failure $id"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$failed"
