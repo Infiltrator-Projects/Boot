@@ -19,7 +19,7 @@ insert("config.c",'SetLoaderDefaults(Entry, TokenList[1], CurrentVolume);',
 insert("common_v2.c",'    wanted=*bytes;*bytes=0;',
     '    if(!(f->position%1048576))Print(L"DIAG V2 read offset=%ld length=%ld size=%ld\\n",f->position,*bytes,f->size);\n    wanted=*bytes;*bytes=0;')
 
-insert("main.c","    if (BootV2MountVolumes())\n        ", '    MemCheck(L"before v2");\n    if (BootV2MountVolumes())\n        ')
+
 insert("main.c","    ScanForBootloaders(FALSE);",'    MemCheck(L"before scan");\n    ScanForBootloaders(FALSE);\n    MemCheck(L"after scan");')
 insert("main.c","VOID ", "VOID ")
 insert("main.c",'#include "global.h"','#include "global.h"\nextern VOID MemCheck(CHAR16 *msg);')
@@ -44,5 +44,40 @@ VOID MemCheck(CHAR16 *msg) {
     if(status==EFI_SUCCESS)FreePool(p);
 }
 static void *allocate(void *ctx, size_t bytes)'''.replace('\\\\n','\\n'))
-insert("common_v2_uefi_storage.c","{ (void)ctx; return AllocatePool(bytes); }","{ (void)ctx; ++allocated; if(bytes>largest)largest=bytes;total+=bytes;return AllocatePool(bytes); }")
-insert("common_v2_uefi_storage.c","{ (void)ctx; FreePool(p); }","{ (void)ctx; ++freed; FreePool(p); }")
+
+
+insert('main.c',"\n    if (BootV2MountVolumes())\n        ScanVolumes();",''' 
+    MemCheck(L"before V2");
+    if (BootV2MountVolumes()) {
+        MemCheck(L"mounted");
+        ScanVolumes();
+        MemCheck(L"rescanned");
+    }''')
+insert('main.c','    StageBegin = BootDiagTicks();\n    SetVolumeIcons();','    MemCheck(L"before icons");\n    StageBegin = BootDiagTicks();\n    SetVolumeIcons();')
+insert("common_v2_uefi_storage.c","{ (void)ctx; return AllocatePool(bytes); }",'''{
+    (void)ctx; ++allocated; if(bytes>largest)largest=bytes;total+=bytes;
+#ifdef DIAG_GUARDS
+    unsigned char *a=AllocatePool(bytes+128);
+    if(!a)return NULL;
+    SetMem(a,64,0x5a);SetMem(a+64+bytes,64,0x6b);
+    *(UINTN *)a=bytes;
+    return a+64;
+#else
+    return AllocatePool(bytes);
+#endif
+}''')
+insert("common_v2_uefi_storage.c","{ (void)ctx; FreePool(p); }",'''{
+    (void)ctx; ++freed;
+#ifdef DIAG_GUARDS
+    unsigned char *a=(unsigned char *)p-64;
+    UINTN n=*(UINTN *)a;
+    for(unsigned i=0;i<64;i++){
+        if((i>=sizeof(UINTN)&&a[i]!=0x5a)||n>largest||a[64+n+i]!=0x6b) {
+            Print(L"TRACE DAMAGED %ld %ld %ld\\\\n",freed,n,(UINTN)i); break;
+        }
+    }
+    p=a;
+#endif
+    EFI_STATUS s=boot_call1_wrapper(BS->FreePool,p);
+    if(EFI_ERROR(s))Print(L"TRACE FREE %ld %r\\\\n",freed,s);
+}'''.replace('\\\\n','\\n'))
