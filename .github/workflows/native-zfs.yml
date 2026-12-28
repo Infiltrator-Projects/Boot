@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: FreeBSD OpenZFS import, exchange and scrub
+on:
+  push:
+    branches: [qualification/original-os]
+    paths: ['.github/workflows/native-zfs.yml', 'tests/native/zfs.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exchange:
+    strategy:
+      fail-fast: false
+      matrix:
+        id: [zfs]
+        origin: [native, provider]
+    uses: ./.github/workflows/exchange.yml
+    with:
+      id: ${{ matrix.id }}
+      origin: ${{ matrix.origin }}
+      os: freebsd

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -eu
 uname -a
+if test "$1" = zfs; then exec sh tests/native/zfs.sh "$2" "$3"; fi
 cd media
 case "$1" in ufs1) version=1 ;; ufs2) version=2 ;; *) exit 2 ;; esac
 case "$2" in provider|native) origin=$2 ;; *) exit 2 ;; esac
