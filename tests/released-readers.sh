@@ -49,7 +49,7 @@ for id in "${ids[@]}"; do
             "$out/check" "$driver" "$id" "$img" "$out/random.bin" "$path" "$sector"
         fi
         rm "$img"
-        media_variants "$id"
+        media_variants "$id" "$sector"
         for variant in "${variants[@]}"; do
             echo "$id variant=$variant sector=$sector"
             BOOT_TEST_FORMAT_VARIANT=$variant "$out/create" "$driver" "$id" "$sector" "$img" "$path" "$out/random.bin"

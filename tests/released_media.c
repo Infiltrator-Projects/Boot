@@ -105,6 +105,10 @@ int main(int argc,char **argv)
         TRY("profile",f->get_default(&p));
         if(!ifs_fs_format_profile_v2_valid(&p))return 2;
         d.bytes=p.recommended_bytes;
+        if(!strcmp(argv[2],"cpm")){
+            const unsigned input=media_variant(argv[2]);
+            if(input==2 || input==6)d.bytes=720u*1024u;
+        }
         if(getenv("BOOT_LARGE_PAYLOAD")&&d.bytes<(UINT64_C(48)<<20)&&
            (!p.maximum_bytes||p.maximum_bytes>=(UINT64_C(48)<<20)))
             d.bytes=UINT64_C(48)<<20;
@@ -152,10 +156,23 @@ int main(int argc,char **argv)
     h.capabilities=IFS_FS_HOST_CLOCK|IFS_FS_HOST_EXCLUSIVE|IFS_FS_HOST_DURABLE;
     const unsigned selector=sysv_selector(argv[2]);
     const unsigned alternate=media_variant(argv[2]);
+    /* Stable 16-byte HFS+ formatter-options prefix. Journal length zero
+     * selects the native default. Drop the options before first probe. */
+    struct { uint32_t size,flags;uint64_t journal_bytes; } hfs={16,0,0};
     if(alternate){
         if(exchange || selector)return 2;
         p.format_variant=alternate;
-        p.probe_variant=alternate;
+        p.probe_variant=media_probe_id(argv[2],alternate);
+        if(!strcmp(argv[2],"hfsplus") && alternate==5){
+            const char *value=getenv("BOOT_TEST_FORMAT_VARIANT");
+            if(strchr(value,'j'))hfs.flags|=1u;
+            if(strchr(value,'f'))hfs.flags|=2u;
+            if(hfs.flags){
+                h.options_format_id="hfsplus";
+                h.options_data=&hfs;
+                h.options_bytes=sizeof hfs;
+            }
+        }
     }
     if(selector){
         if(exchange)return 2;
@@ -168,6 +185,15 @@ int main(int argc,char **argv)
         TRY("format",v->format(&h,p.format_variant,
                                (p.flags&IFS_FS_FORMAT_ACCEPTS_LABEL)?"QA":NULL,0));
         if(!d.writes)return 1;
+        if(alternate && !strcmp(argv[2],"hfsplus")){
+            unsigned char vh[8];
+            if(pread(fd,vh,sizeof vh,1024)!=(ssize_t)sizeof vh || vh[0]!='H' ||
+               vh[1]!=(alternate==5?'X':'+') || vh[3]!=alternate ||
+               !!(vh[6]&0x20u)!=!!(hfs.flags&1u))return 1;
+            h.options_format_id=NULL;
+            h.options_data=NULL;
+            h.options_bytes=0;
+        }
         TRY("probe",c->probe(&h,&variant));
         if(variant!=p.probe_variant)return 1;
     }
@@ -188,6 +214,10 @@ int main(int argc,char **argv)
         vol=NULL;
         info=(IfsFsVolumeInfoV2){.structure_bytes=sizeof info};
         TRY("mount",c->mount(&h,&vol,&info));
+        if(alternate){
+            unsigned block=media_block_bytes(argv[2],alternate);
+            if(info.variant!=p.probe_variant || (block && info.block_bytes!=block))return 1;
+        }
         for(int i=5;i<argc;i+=2){
             const char *path=argv[i];
             FILE *src=fopen(argv[i+1],"rb");
@@ -219,6 +249,16 @@ int main(int argc,char **argv)
             if(e.type!=IFS_FS_ENTRY_FILE||e.size_bytes!=off){
                 fprintf(stderr,"length %" PRIu64 " expected %" PRIu64 "\n",e.size_bytes,off);
                 return 1;
+            }
+            if(alternate && !strcmp(argv[2],"hfsplus") && !strcmp(path,"/KERNEL.EFI")){
+                IfsFsEntryV2 lower={.structure_bytes=sizeof lower,.name=name,.name_capacity=sizeof name};
+                int rc=c->stat(vol,"/kernel.efi",&lower);
+                const int folds=alternate==4 || (hfs.flags&2u);
+                if(folds ? (rc!=IFS_FS_OK || lower.size_bytes!=off) : rc!=IFS_FS_NOT_FOUND){
+                    fprintf(stderr,"HFS name comparison mismatch selector=%u flags=%u rc=%d\n",
+                            alternate,hfs.flags,rc);
+                    return 1;
+                }
             }
             printf("%s=%" PRIu64 " ",path,off);
         }

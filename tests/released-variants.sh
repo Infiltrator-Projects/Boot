@@ -8,12 +8,19 @@ media_variants() {
         ffs) variants=(3 5 7) ;;
         pfs3) variants=(2) ;;
         vmfs) variants=(5) ;;
+        cpm) variants=(2 5 6) ;;
+        hfsplus) variants=(4 5 5j 5f 5jf) ;;
+        qnx6)
+            variants=(2)
+            # The native writer requires a block at least one sector wide.
+            if [[ ${2:-512} == 512 ]]; then variants+=(4 5 6 7 8 9); fi
+            ;;
     esac
 }
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
     set -euo pipefail
     id=${2:?expected a filesystem ID}
-    media_variants "$id"
+    media_variants "$id" "${BOOT_V2_SECTOR:-512}"
     failed=0
     if [[ -n ${BOOT_SYSV_GROUP:-} ]]; then
         [[ $id == sysv && $BOOT_SYSV_GROUP =~ ^[0-3]$ ]]
