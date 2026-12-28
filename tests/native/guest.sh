@@ -153,7 +153,7 @@ mount -t devtmpfs devtmpfs /dev
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 exec >/dev/console 2>&1
-trap 'dmesg | tail -80; poweroff -f' EXIT
+trap 'dmesg | tail -80; dmesg | grep -Ei "oldfs|sysv|superblock|I/O error" || true; poweroff -f' EXIT
 uname -r
 . /load
 for n in $(seq 1 30); do test -b /dev/vda && break; sleep 1; done
@@ -166,6 +166,17 @@ id=$(cat /format)
 fs=$(cat /filesystem)
 mode=$(cat /mode)
 file=$(cat /file)
+if grep -qw cold_readback /proc/cmdline; then
+    test "$id" = sysv
+    mount -t sysv -o ro /dev/vda /mnt
+    cmp /expected "/mnt$file"
+    cmp /expected /mnt/FROMOS.BIN
+    umount /mnt
+    echo "COLD_READBACK_PASS $id $size"
+    trap - EXIT
+    poweroff -f
+    exit 0
+fi
 case "$id" in
     swap)
         swapon /dev/vda
@@ -235,6 +246,7 @@ case "$id" in
                 fi
                 echo "Guest closing $id"
                 umount /mnt
+                echo "KERNEL_CLOSED $id $size"
                 echo "Guest checking $id read-only"
                 mount -t "$fs" -o "$opts" /dev/vda /mnt
                 cmp /expected "/mnt$file"
@@ -250,12 +262,15 @@ poweroff -f
 INIT
 chmod +x root/init
 (cd root && find . -print0 | cpio --null -o --format=newc --quiet | gzip -1 > ../initrd.gz)
-timeout -k 5 180 qemu-system-x86_64 -machine accel=tcg -cpu max -m 1536 -smp 2 \
+run_guest(){
+    timeout -k 5 180 qemu-system-x86_64 -machine accel=tcg -cpu max -m 1536 -smp 2 \
     -no-reboot -nodefaults -display none -serial stdio -net none \
     -kernel "packages/boot/vmlinuz-$ver" -initrd initrd.gz \
-    -append "console=ttyS0 panic=-1 quiet" \
+    -append "console=ttyS0 panic=-1 quiet ${1:-}" \
     -drive "file=$work/disk.img,if=none,format=raw,id=d1" \
-    -device "virtio-blk-pci,drive=d1,logical_block_size=$sector,physical_block_size=$physical" | tee serial.log
+    -device "virtio-blk-pci,drive=d1,logical_block_size=$sector,physical_block_size=$physical"
+}
+run_guest | tee serial.log
 grep -F "GUEST_GEOMETRY logical=$sector physical=$physical" serial.log
 case "$id" in
     swap)
@@ -269,7 +284,23 @@ case "$id" in
             sha256sum -c before
         fi
         if [[ $mode == write ]]; then
-            grep -F "KERNEL_WRITE_PASS $id $sector" serial.log
+            if ! grep -F "KERNEL_WRITE_PASS $id $sector" serial.log; then
+                # Preserve the initial error. Distinguish a kernel remount
+                # failure from damage that persists after a power cycle.
+                if [[ $id == sysv ]] && grep -Fq "KERNEL_CLOSED $id $sector" serial.log; then
+                    echo "Checking the closed disk with BOOT and a fresh Linux guest"
+                    od -Ax -tx1 -j 512 -N 640 disk.img
+                    for path in "$file" /FROMOS.BIN; do
+                        if "$out/check" "$out/$id/"*.so "$id" disk.img "$out/random.bin" "$path" "$host_sector"; then
+                            echo "CLOSED_DISK_READ_PASS $path"
+                        fi
+                    done
+                    sha256sum disk.img > closed.sha256
+                    run_guest cold_readback | tee cold.log
+                    sha256sum -c closed.sha256
+                fi
+                exit 1
+            fi
             "$out/check" "$out/$id/"*.so "$id" disk.img "$out/random.bin" /FROMOS.BIN "$host_sector"
         fi
         "$out/check" "$out/$id/"*.so "$id" disk.img "$out/random.bin" "$file" "$host_sector"
