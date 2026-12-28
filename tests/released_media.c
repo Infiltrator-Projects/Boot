@@ -115,10 +115,13 @@ int main(int argc,char **argv)
         if(src<0||fstat(src,&st)||!S_ISREG(st.st_mode)||st.st_size<=0||st.st_size%sector)return 2;
         d.bytes=(uint64_t)st.st_size;
         unsigned char buf[65536];
+        /* New exclusive files read as zero in holes. Preserve sparse
+         * disk images and the exact end of the final empty range. */
+        static const unsigned char zeros[65536];
         for(uint64_t off=0;off<d.bytes;){
             size_t n=d.bytes-off<sizeof buf?(size_t)(d.bytes-off):sizeof buf;
             if(pread(src,buf,n,(off_t)off)!=(ssize_t)n||
-               pwrite(fd,buf,n,(off_t)off)!=(ssize_t)n)return 2;
+               (memcmp(buf,zeros,n)&&pwrite(fd,buf,n,(off_t)off)!=(ssize_t)n))return 2;
             off+=n;
         }
         if(close(src))return 2;
