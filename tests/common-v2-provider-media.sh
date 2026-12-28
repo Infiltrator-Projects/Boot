@@ -69,9 +69,10 @@ case "$name" in
     populate exfat
     sectors=(512)
     ;;
-  minix)
-    truncate -s 64M media.img
-    mkfs.minix -3 media.img
+  minix|minix1|minix2|minix3)
+    version=${name#minix}
+    truncate -s 32M media.img
+    mkfs.minix "-${version:-3}" media.img
     populate minix
     sectors=(512)
     ;;
@@ -80,6 +81,11 @@ case "$name" in
     mkfs.hfsplus -v BOOTV2 media.img
     populate hfsplus
     sectors=(512)
+    ;;
+  udf)
+    genisoimage -quiet -udf -V V2UDF -o media.img tree
+    truncate -s 64M media.img
+    sectors=(512 4096)
     ;;
   bfs)
     truncate -s 16M media.img
