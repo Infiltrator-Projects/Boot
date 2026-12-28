@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Disposable media exchange
+on:
+  workflow_call:
+    inputs:
+      id:
+        type: string
+        required: true
+      origin:
+        type: string
+        required: true
+      os:
+        type: string
+        required: true
+permissions:
+  contents: read
+env:
+  ID: ${{ inputs.id }}
+  ORIGIN: ${{ inputs.origin }}
+jobs:
+  make:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Infiltrator-Projects/Libraries
+          ref: 7144c0112fef8938c61a75549ba0ca692bb97206
+          path: .common-v2
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          export COMMON_INCLUDE_DIR="$PWD/.common-v2/include"
+          out="$RUNNER_TEMP/run"
+          mkdir "$out"
+          bash tests/released-readers.sh "$out" "$ID"
+          bash tests/native/prepare.sh "$out" "$ID"
+          if [[ $ORIGIN == native ]]; then
+            rm "$out/media/provider.img"
+            truncate -s 512M "$out/media/native.img"
+          fi
+          mv "$out/media" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seed-${{ inputs.id }}-${{ inputs.origin }}
+          path: media/
+          if-no-files-found: error
+          retention-days: 1
+  write:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 15
+    needs: make
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: seed-${{ inputs.id }}-${{ inputs.origin }}
+          path: media
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tests/native/windows.ps1 $env:ID $env:ORIGIN write
+      - if: runner.os == 'macOS'
+        run: python3 tests/native/macos.py "$ID" "$ORIGIN" write
+      - uses: actions/upload-artifact@v4
+        with:
+          name: changed-${{ inputs.id }}-${{ inputs.origin }}
+          path: media/
+          if-no-files-found: error
+          retention-days: 1
+  modify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    needs: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: changed-${{ inputs.id }}-${{ inputs.origin }}
+          path: media
+      - uses: actions/checkout@v4
+        with:
+          repository: Infiltrator-Projects/Libraries
+          ref: 7144c0112fef8938c61a75549ba0ca692bb97206
+          path: .common-v2
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          export COMMON_INCLUDE_DIR="$PWD/.common-v2/include"
+          out="$RUNNER_TEMP/run"
+          mkdir "$out"
+          bash tests/released-readers.sh "$out" "$ID"
+          mv media "$out/"
+          bash tests/native/exchange.sh "$out" "$ID" "$ORIGIN"
+          rm "$out/media/$ORIGIN.img"
+          mv "$out/media" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: back-${{ inputs.id }}-${{ inputs.origin }}
+          path: media/
+          if-no-files-found: error
+          retention-days: 1
+  verify:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 15
+    needs: modify
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: back-${{ inputs.id }}-${{ inputs.origin }}
+          path: media
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tests/native/windows.ps1 $env:ID $env:ORIGIN verify
+      - if: runner.os == 'macOS'
+        run: python3 tests/native/macos.py "$ID" "$ORIGIN" verify
