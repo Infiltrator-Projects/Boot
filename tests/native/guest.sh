@@ -23,7 +23,14 @@ cd "$work"
 file=/PROOF.BIN
 mode=read
 case "$id" in
-    bcachefs|nilfs2|reiserfs|omfs|bfs|udf|hfs|hfsplus|sysv|hpfs) mode=write ;;
+    bcachefs|nilfs2|reiserfs|omfs|bfs|udf|hfs|sysv|hpfs) mode=write ;;
+    hfsplus)
+        case "${BOOT_TEST_FORMAT_VARIANT:-default}" in
+            default|5j|5jf) mode=journal ;;
+            4|5|5f) mode=write ;;
+            *) exit 2 ;;
+        esac
+        ;;
     ofs|ffs)
         # Linux AFFS supports DOS0-5. Directory-cache disks (4 and 5)
         # are explicitly read-only in fs/affs/super.c.
@@ -38,6 +45,15 @@ case "$id" in
         ;;
 esac
 "$out/create" "$out/$id/"*.so "$id" "$sector" "$PWD/disk.img" "$file" "$out/random.bin"
+if [[ $fs == hfsplus ]]; then
+    attr=$(od -An -tu1 -j1030 -N1 disk.img)
+    if [[ $mode == journal ]]; then
+        (( attr & 32 ))
+        sha256sum disk.img > before
+    else
+        (( !(attr & 32) ))
+    fi
+fi
 if [[ $fs == affs ]]; then
     test "$(od -An -tx1 -N4 disk.img | tr -d '[:space:]')" = "444f530$dos"
     echo "AFFS DOS$dos $mode path=$file"
@@ -129,7 +145,14 @@ case "$id" in
         ;;
     *)
         opts=ro
+        write_opts=rw
         case "$id" in
+            ofs)
+                # OFS is formatted at the logical sector size. Give AFFS
+                # the actual block size instead of starting its probe at 512.
+                opts="ro,bs=$size"
+                write_opts="rw,bs=$size"
+                ;;
             bcachefs) opts=ro,nochanges ;;
             nilfs2) opts=ro,norecovery ;;
         esac
@@ -139,13 +162,42 @@ case "$id" in
         umount /mnt
         echo "KERNEL_READ_PASS $id $size"
         case "$mode" in
+            journal)
+                # Linux intentionally downgrades journalled HFS+ mounts.
+                # Require a real downgrade, and compare all bytes on exit.
+                mount -t "$fs" -o rw /dev/vda /mnt
+                grep -E '^/dev/vda /mnt hfsplus ro(,| )' /proc/mounts
+                cmp /expected "/mnt$file"
+                umount /mnt
+                echo "KERNEL_JOURNAL_RO_PASS $id $size"
+                ;;
             write)
                 echo "Guest mounting $id writable"
-                mount -t "$fs" -o rw /dev/vda /mnt
+                mount -t "$fs" -o "$write_opts" /dev/vda /mnt
                 echo "Guest creating $id /FROMOS.BIN"
                 cp /expected /mnt/FROMOS.BIN
                 echo "Guest syncing $id"
-                sync
+                if [ "$id" = hfs ]; then
+                    sync &
+                    worker=$!
+                    for n in $(seq 1 20); do
+                        kill -0 "$worker" 2>/dev/null || break
+                        sleep 1
+                    done
+                    if kill -0 "$worker" 2>/dev/null; then
+                        echo "HFS sync timed out inside the guest"
+                        for task in /proc/[0-9]*; do
+                            [ -r "$task/status" ] || continue
+                            if grep -q '^State:.*D ' "$task/status" || [ "$task" = "/proc/$worker" ]; then
+                                cat "$task/comm" "$task/wchan" "$task/stack" || true
+                            fi
+                        done
+                        exit 1
+                    fi
+                    wait "$worker"
+                else
+                    sync
+                fi
                 echo "Guest closing $id"
                 umount /mnt
                 echo "Guest checking $id read-only"
@@ -177,6 +229,10 @@ case "$id" in
         ;;
     *)
         grep -F "KERNEL_READ_PASS $id $sector" serial.log
+        if [[ $mode == journal ]]; then
+            grep -F "KERNEL_JOURNAL_RO_PASS $id $sector" serial.log
+            sha256sum -c before
+        fi
         if [[ $mode == write ]]; then
             grep -F "KERNEL_WRITE_PASS $id $sector" serial.log
             "$out/check" "$out/$id/"*.so "$id" disk.img "$out/random.bin" /FROMOS.BIN "$sector"
@@ -184,4 +240,4 @@ case "$id" in
         "$out/check" "$out/$id/"*.so "$id" disk.img "$out/random.bin" "$file" "$sector"
         ;;
 esac
-echo "GUEST_EXCHANGE_PASS $id logical=$sector physical=$physical"
+echo "GUEST_EXCHANGE_PASS $id variant=${BOOT_TEST_FORMAT_VARIANT:-default} mode=$mode logical=$sector physical=$physical"
