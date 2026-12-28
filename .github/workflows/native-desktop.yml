@@ -3,7 +3,7 @@ name: Native macOS exchange
 on:
   push:
     branches: [qualification/original-os]
-    paths: ['tests/native/exchange.tsv', '.github/workflows/native-desktop.yml', 'tests/native/macos.py']
+    paths: ['.github/workflows/native-desktop.yml', 'tests/native/macos.py']
   workflow_dispatch:
 permissions:
   contents: read
