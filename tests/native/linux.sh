@@ -40,7 +40,12 @@ esac
 mount_image(){
     test -f "$1" && test ! -L "$1"
     loop=$(sudo losetup --find --show --sector-size 512 "$PWD/$1")
-    sudo mount -i -t "$type" -o "rw,nodev,nosuid,noexec$opts" "$loop" "$PWD/mnt"
+    if [[ $type == nilfs2 ]]; then
+        # nogc belongs to mount.nilfs2, which strips it before calling mount(2).
+        sudo mount -t "$type" -o "rw,nodev,nosuid,noexec$opts" "$loop" "$PWD/mnt"
+    else
+        sudo mount -i -t "$type" -o "rw,nodev,nosuid,noexec$opts" "$loop" "$PWD/mnt"
+    fi
     findmnt -n -o FSTYPE,OPTIONS "$PWD/mnt"
 }
 if [[ $origin == native ]]; then
