@@ -18,6 +18,7 @@
 #include <sys/random.h>
 #include <time.h>
 #include <unistd.h>
+#include "released_sysv.h"
 
 typedef struct {
     int fd;
@@ -149,6 +150,14 @@ int main(int argc,char **argv)
     }
     h.write_at=write_at;h.flush=flush;
     h.capabilities=IFS_FS_HOST_CLOCK|IFS_FS_HOST_EXCLUSIVE|IFS_FS_HOST_DURABLE;
+    const unsigned selector=sysv_selector(argv[2]);
+    if(selector){
+        if(exchange)return 2;
+        sysv_options(&h,selector);
+        p.format_variant=selector;
+        p.probe_variant=sysv_probe_id(selector);
+        p.flags&=~IFS_FS_FORMAT_ACCEPTS_LABEL;
+    }
     if(!exchange){
         TRY("format",v->format(&h,p.format_variant,
                                (p.flags&IFS_FS_FORMAT_ACCEPTS_LABEL)?"QA":NULL,0));
@@ -156,7 +165,7 @@ int main(int argc,char **argv)
         TRY("probe",c->probe(&h,&variant));
         if(variant!=p.probe_variant)return 1;
     }
-    if(!strcmp(api->format_id,"swap")){
+    if(!strcmp(api->format_id,"swap") || !strcmp(api->format_id,"swap0")){
         if(c->mount||c->header.capabilities!=IFS_FS_CORE_PROBE||p.layout!=IFS_FS_LAYOUT_NO_NAMESPACE)return 1;
         puts("swap signature PASS");close(fd);return dlclose(so)!=0;
     }

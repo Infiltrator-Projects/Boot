@@ -55,7 +55,7 @@ case "$id" in
     cmp proof.bin extracted
     ;;
   hfsplus) readonly_mount hfsplus "" ;;
-  xfs) xfs_repair -n -f volume.img; readonly_mount xfs ",norecovery" ;;
+  xfs|xfs4) xfs_repair -n -f volume.img; readonly_mount xfs ",norecovery" ;;
   exfat) fsck.exfat -n volume.img; readonly_mount exfat "" ;;
   minix1|minix2|minix3) fsck.minix -f volume.img; readonly_mount minix "" ;;
   bfs|udf) readonly_mount "$id" "" ;;

@@ -13,7 +13,7 @@ cc -std=c11 -O2 -Wall -Wextra -Werror -I"$common" tests/released_media.c -o "$ou
 cc -std=c11 -O2 -Wall -Wextra -Werror -fno-tree-loop-distribute-patterns -I"$common" \
     tests/common_v2_media_test.c src/core/common_v2_{elf,module,memory}.c -o "$out/check"
 dd if=/dev/urandom of="$out/random.bin" bs=65536 count=1 status=none
-test "$(wc -l < tests/qualified-releases.tsv)" -eq 46
+test "$(wc -l < tests/qualified-releases.tsv)" -eq 48
 if [[ $# == 0 ]]; then mapfile -t ids < <(cut -f2 tests/qualified-releases.tsv); else ids=("$@"); fi
 for id in "${ids[@]}"; do
     [[ $id =~ ^[a-z0-9]+$ ]]
@@ -30,6 +30,8 @@ for id in "${ids[@]}"; do
             "https://github.com/Infiltrator-Projects/$repo/releases/download/$tag/$asset" -o "$here/package.deb"
     fi
     echo "$sha  $here/package.deb" | sha256sum -c -
+    source_sha=$(dpkg-deb -f "$here/package.deb" X-Infiltrator-Source-Revision)
+    [[ -z $source_sha || $source_sha == "$revision" ]]
     dpkg-deb -x "$here/package.deb" "$here/package"
     mapfile -t drivers < <(find "$here/package/System/Filesystems" -maxdepth 1 -name '*.so')
     [[ ${#drivers[@]} == 1 && -f ${drivers[0]} && ! -L ${drivers[0]} ]]
@@ -42,9 +44,17 @@ for id in "${ids[@]}"; do
     for sector in 512 4096; do
         img=$here/volume.img
         "$out/create" "$driver" "$id" "$sector" "$img" "$path" "$out/random.bin"
-        if [[ $id != swap ]]; then
+        if [[ $id != swap && $id != swap0 ]]; then
             "$out/check" "$driver" "$id" "$img" "$out/random.bin" "$path" "$sector"
         fi
         rm "$img"
+        if [[ $id == sysv ]]; then
+            for selector in {1..32}; do
+                echo "SYSV selector=$selector sector=$sector"
+                BOOT_TEST_SYSV_SELECTOR=$selector "$out/create" "$driver" "$id" "$sector" "$img" "$path" "$out/random.bin"
+                BOOT_TEST_SYSV_SELECTOR=$selector "$out/check" "$driver" "$id" "$img" "$out/random.bin" "$path" "$sector"
+                rm "$img"
+            done
+        fi
     done
 done

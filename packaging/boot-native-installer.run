@@ -69,13 +69,13 @@ cd "$source_dir"
 [[ -f Makefile && -f src/Make.common && -f src/core/main.c ]] || {
     echo "Downloaded BOOT build source is incomplete" >&2; exit 1;
 }
-common_sha=7144c0112fef8938c61a75549ba0ca692bb97206
+common_sha=75a99474380a886ca7e8e29205d7e46ebd9f01d0
 git -C "$work" init -q Libraries
 git -C "$work/Libraries" remote add origin https://github.com/Infiltrator-Projects/Libraries.git
 git -C "$work/Libraries" fetch --quiet --depth 1 origin "$common_sha"
 git -C "$work/Libraries" checkout --quiet --detach FETCH_HEAD
 [[ $(git -C "$work/Libraries" rev-parse HEAD) == "$common_sha" ]]
-[[ $(git hash-object "$work/Libraries/include/infiltratr/filesystem_module_v2.h") == 90730b68a53ecf6a6e304c789501f29c17c728c7 ]]
+[[ $(git hash-object "$work/Libraries/include/infiltratr/filesystem_module_v2.h") == 2ef886bebb4e4e62290b1285fab630d4ec695f99 ]]
 echo "Building BOOT natively from source commit $SOURCE_SHA..."
 printf 'sbat,1,SBAT Version,sbat,1,https://github.com/rhboot/shim/blob/main/SBAT.md\nboot,1,Infiltrator-Projects,boot,%s,https://github.com/Infiltrator-Projects/Boot\n' "$RELEASE_VERSION" > packaging/boot-sbat-release.csv
 make COMMON_V2_INCLUDE="$work/Libraries/include" BOOT_SBAT_CSV=packaging/boot-sbat-release.csv CFLAGS="-O2 -march=native -mtune=native -mgeneral-regs-only -fno-stack-protector -fshort-wchar -fno-strict-aliasing -fno-tree-loop-distribute-patterns -Wall -DBOOT_RELEASE_VERSION='L\"$RELEASE_VERSION\"'" gnuefi

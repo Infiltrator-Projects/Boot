@@ -14,6 +14,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include "released_sysv.h"
 typedef struct {int fd;uint64_t bytes;uint32_t sector;} Media;
 static unsigned char *load(const char *path,size_t *n)
 {
@@ -67,6 +68,8 @@ int main(int argc,char **argv)
     assert(boot_v2_module_inspect(&image,argv[2],&module)==IFS_FS_OK);
     const IfsFsCoreOpsV2 *core=boot_v2_module_readable_core(&module);
     if(argc==3){
+        if (!strcmp(argv[2],"swap") || !strcmp(argv[2],"swap0")) assert(!core);
+        else assert(core);
         printf("BOOT %s mapped and inspected: %s; no media qualification claimed\n",
                argv[2],core?"readable namespace advertised":"no readable namespace");
         boot_v2_elf_unload(&elf_host,&image);
@@ -80,7 +83,10 @@ int main(int argc,char **argv)
     BootV2Storage storage={0};IfsFsHostRuntimeV2 host={0};void *volume=NULL;uint32_t variant=0;
     assert(!boot_v2_storage_init(&storage,&backend,1024*1024,0));
     assert(boot_v2_host_init(&host,&storage)==IFS_FS_OK);
+    const unsigned selector=sysv_selector(argv[2]);
+    sysv_options(&host,selector);
     assert(core->probe(&host,&variant)==IFS_FS_OK);
+    if(selector)assert(variant==sysv_probe_id(selector));
     IfsFsVolumeInfoV2 info={.structure_bytes=sizeof(info)};
     int mounted=core->mount(&host,&volume,&info);
     if(mounted!=IFS_FS_OK||!volume){

@@ -28,6 +28,7 @@ case "$id" in
     nilfs2) mkfs=(mkfs.nilfs2 -f); check=(nilfs-tune -l); opts=,nogc ;;
     ocfs2) mkfs=(mkfs.ocfs2 -F -M local -N 1 -b 4096 -C 4096); check=(fsck.ocfs2 -fn); opts=,heartbeat=none ;;
     gfs2) mkfs=(mkfs.gfs2 -O -p lock_nolock -j 1 -J 8 -b 4096); check=(fsck.gfs2 -n); opts=,lockproto=lock_nolock ;;
+    xfs4) type=xfs; mkfs=(mkfs.xfs -f -m crc=0); check=(xfs_repair -n -f) ;;
     xfs) mkfs=(mkfs.xfs -f); check=(xfs_repair -n -f) ;;
     jfs) mkfs=(mkfs.jfs -q); check=(fsck.jfs -n) ;;
     minix[123]) type=minix; size=16M; mkfs=(mkfs.minix "-${id:5}"); check=(fsck.minix -f) ;;

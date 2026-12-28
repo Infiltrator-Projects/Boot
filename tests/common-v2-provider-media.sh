@@ -39,10 +39,14 @@ case "$name" in
     btrfs check --readonly media.img
     sectors=(512 4096)
     ;;
-  xfs)
+  xfs|xfs4)
     truncate -s 320M media.img
     printf 'boot\n0 0\nd--755 0 0\nproof.bin ---644 0 0 %s/tree/proof.bin\n$\n' "$work" > proto
-    mkfs.xfs -q -f -m rmapbt=1 -p proto media.img
+    if [[ $name == xfs4 ]]; then
+        mkfs.xfs -q -f -m crc=0 -p proto media.img
+    else
+        mkfs.xfs -q -f -m rmapbt=1 -p proto media.img
+    fi
     xfs_repair -n -f media.img
     sectors=(512 4096)
     ;;
