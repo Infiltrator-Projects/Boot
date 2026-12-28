@@ -53,6 +53,7 @@ all: $(TARGET)
 # link. The objcopy rule below carries the loaded data and relocation sections
 # forward into the executable firmware image.
 $(filter common_v2%.o,$(OBJS)): common_v2_core.h common_v2.h common_v2_internal.h
+common_v2_uefi_storage.o: common_v2_uefi_pool.h
 
 $(OBJS): boot_services.h boot_ui.h boot_loaders.h global.h
 

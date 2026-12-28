@@ -1,5 +1,7 @@
 # Additive Common V2 filesystem support
 
+See the [released filesystem test guide](RELEASED_MEDIA_TESTS.md) for signed kernel trials, native 4 KiB sectors and independent media checks.
+
 BOOT retains its original rEFInd-derived EFI driver loader and all six filesystem
 drivers. Common V2 `.so` support extends this path; it does not replace the existing EFI files. The additional AMD64 path is compiled by setting
 `COMMON_V2_INCLUDE` to the pinned Libraries include directory. The generic package and native installer now compile this path against the pinned
