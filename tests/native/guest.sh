@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The guest sees one fresh virtual disk, no shared filesystem and no network.
+set -euo pipefail
+out=$(realpath "$1")
+id=$2
+sector=$3
+case "$id" in
+    swap) fs= ;;
+    qnx4|qnx6|bfs|omfs|udf|reiserfs|bcachefs|nilfs2|hfs|hfsplus|adfs|efs|befs|sysv|hpfs) fs=$id ;;
+    *) exit 2 ;;
+esac
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+"$out/create" "$out/$id/"*.so "$id" "$sector" "$PWD/disk.img" /PROOF.BIN "$out/random.bin"
+cp "$out/random.bin" expected
+image=$(apt-cache depends linux-image-generic | awk '/Depends: linux-image-6[.]8[.]0-[0-9]+-generic$/ {print $2}')
+test -n "$image"
+ver=${image#linux-image-}
+echo "Guest kernel $ver"
+apt-get -o Acquire::Retries=3 download "$image" "linux-modules-$ver" "linux-modules-extra-$ver" busybox-static
+mkdir -p packages root/{bin,sbin,dev,proc,sys,mnt,tmp,lib,usr/bin,usr/sbin}
+for deb in ./*.deb; do dpkg-deb -x "$deb" packages; done
+if [ ! -d packages/lib/modules ]; then ln -s usr/lib packages/lib; fi
+depmod -b "$work/packages" "$ver"
+busybox=$(find packages -name busybox -type f | head -1)
+install -m755 "$busybox" root/bin/busybox
+ln -s busybox root/bin/sh
+mv expected root/expected
+printf "%s\n" "$id" >root/format
+printf "%s\n" "$sector" >root/sector
+: >root/load
+for driver in virtio_pci virtio_blk crc32c_generic sha256_generic $fs; do
+    modprobe -C "$work/root/tmp" --show-depends -d "$work/packages" -S "$ver" "$driver" >> modules
+done
+awk '$1=="insmod"&&!seen[$2]++{print $2}' modules > files
+i=0
+while read -r path; do
+    i=$((i+1))
+    case "$path" in
+        *.zst) zstd -qdc "$path" > "root/lib/$i.ko";;
+        *.xz) xz -dc "$path" > "root/lib/$i.ko";;
+        *.ko) cp "$path" "root/lib/$i.ko";;
+        *) exit 1;;
+    esac
+    echo "/bin/busybox insmod /lib/$i.ko" >>root/load
+done <files
+cat > root/init <<'INIT'
+#!/bin/sh
+set -eu
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+/bin/busybox --install -s
+mount -t devtmpfs devtmpfs /dev
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+exec >/dev/console 2>&1
+trap 'dmesg | tail -80; poweroff -f' EXIT
+uname -r
+. /load
+for n in $(seq 1 30); do test -b /dev/vda && break; sleep 1; done
+size=$(cat /sys/block/vda/queue/logical_block_size)
+test "$size" -eq "$(cat /sector)"
+id=$(cat /format)
+case "$id" in
+    swap)
+        swapon /dev/vda
+        grep '^/dev/vda' /proc/swaps
+        swapoff /dev/vda
+        if grep '^/dev/vda' /proc/swaps; then exit 1; fi
+        mkswap /dev/vda
+        swapon /dev/vda
+        grep '^/dev/vda' /proc/swaps
+        swapoff /dev/vda
+        echo "KERNEL_SWAP_PASS $id $size"
+        ;;
+    *)
+        opts=ro
+        case "$id" in
+            bcachefs) opts=ro,nochanges ;;
+            nilfs2) opts=ro,norecovery ;;
+        esac
+        mount -t "$id" -o "$opts" /dev/vda /mnt
+        ls -la /mnt
+        cmp /expected /mnt/PROOF.BIN
+        umount /mnt
+        echo "KERNEL_READ_PASS $id $size"
+        case "$id" in
+            bcachefs|nilfs2|reiserfs|omfs|bfs|udf|hfs|hfsplus|sysv|hpfs)
+                mount -t "$id" -o rw /dev/vda /mnt
+                cp /expected /mnt/FROMOS.BIN
+                sync
+                umount /mnt
+                mount -t "$id" -o "$opts" /dev/vda /mnt
+                cmp /expected /mnt/PROOF.BIN
+                cmp /expected /mnt/FROMOS.BIN
+                umount /mnt
+                echo "KERNEL_WRITE_PASS $id $size"
+                ;;
+        esac
+        ;;
+esac
+trap - EXIT
+poweroff -f
+INIT
+chmod +x root/init
+(cd root && find . -print0 | cpio --null -o --format=newc --quiet | gzip -1 > ../initrd.gz)
+timeout -k 5 180 qemu-system-x86_64 -machine accel=tcg -cpu max -m 1536 -smp 2 \
+    -no-reboot -nodefaults -display none -serial stdio -net none \
+    -kernel "packages/boot/vmlinuz-$ver" -initrd initrd.gz \
+    -append "console=ttyS0 panic=-1 quiet" \
+    -drive "file=$work/disk.img,if=none,format=raw,id=d1" \
+    -device "virtio-blk-pci,drive=d1,logical_block_size=$sector,physical_block_size=$sector" | tee serial.log
+case "$id" in
+    swap)
+        grep -F "KERNEL_SWAP_PASS $id $sector" serial.log
+        "$out/create" --exchange disk.img "$out/$id/"*.so "$id" "$sector" reread.img /unused "$out/random.bin"
+        ;;
+    bcachefs|nilfs2|reiserfs|omfs|bfs|udf|hfs|hfsplus|sysv|hpfs)
+        grep -F "KERNEL_WRITE_PASS $id $sector" serial.log
+        "$out/check" "$out/$id/"*.so "$id" disk.img "$out/random.bin" /FROMOS.BIN "$sector"
+        ;;
+    *) grep -F "KERNEL_READ_PASS $id $sector" serial.log ;;
+esac
