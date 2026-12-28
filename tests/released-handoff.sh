@@ -88,7 +88,11 @@ mcopy -i "$esp" "$work/BAD.so" "$work/REVOKED.so" ::/EFI/InfiltratorOS/BOOT/driv
 printf 'not trusted\n' > "$work/UNTRUSTED.so"
 mcopy -i "$esp" "$work/UNTRUSTED.so" ::/EFI/InfiltratorOS/BOOT/drivers_x64/
 path=/KERNEL.EFI
-if [[ $id == cpm ]]; then path=/00/KERNEL.EFI; fi
+case "$id" in
+    cpm) path=/00/KERNEL.EFI ;;
+    ofs|ffs|pfs3|sfs|sfs2) path=/EFI/BOOT/KERNEL.EFI ;;
+esac
+echo "Loading $id kernel from $path"
 target=$work/test.img
 args=("$path" "$work/KERNEL.EFI")
 if [[ -n $kernel ]]; then args+=(/RAMDISK "$work/initramfs"); fi

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Build the pinned exFAT candidate for Windows media exchange.
+# Use the pinned release binaries for disposable Windows VHD exchange.
 name: Native Windows exchange
 on:
   push:

@@ -232,6 +232,20 @@ int main(int argc,char **argv)
             if(info.variant!=p.probe_variant || (block && info.block_bytes!=block))return 1;
             if(alternate==30&&info.max_name_bytes!=30)return 1;
         }
+        /* The signed loader is two levels down on the Amiga PFS and
+         * SmartFilesystem profiles. Only initialise freshly formatted media. */
+        if(!exchange&&!strcmp(argv[5],"/EFI/BOOT/KERNEL.EFI")){
+            if(strcmp(argv[2],"ofs")&&strcmp(argv[2],"ffs")&&
+               strcmp(argv[2],"pfs3")&&strcmp(argv[2],"sfs")&&strcmp(argv[2],"sfs2"))return 1;
+            const char *dirs[]={"/EFI","/EFI/BOOT"};
+            for(unsigned i=0;i<2;i++){
+                if(!reading)TRY("mkdir",c->create(vol,dirs[i],IFS_FS_ENTRY_DIRECTORY));
+                char dirname[32];
+                IfsFsEntryV2 dir={.structure_bytes=sizeof dir,.name=dirname,.name_capacity=sizeof dirname};
+                TRY("directory",c->stat(vol,dirs[i],&dir));
+                if(dir.type!=IFS_FS_ENTRY_DIRECTORY)return 1;
+            }
+        }
         for(int i=5;i<argc;i+=2){
             const char *path=argv[i];
             FILE *src=fopen(argv[i+1],"rb");

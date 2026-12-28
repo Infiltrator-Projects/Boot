@@ -56,6 +56,19 @@ for id in "${ids[@]}"; do
             BOOT_TEST_FORMAT_VARIANT=$variant "$out/check" "$driver" "$id" "$img" "$out/random.bin" "$path" "$sector"
             rm "$img"
         done
+        case "$id" in
+            ofs|ffs|pfs3|sfs|sfs2)
+                for mode in default "${variants[@]}"; do
+                    nested=/EFI/BOOT/KERNEL.EFI
+                    opts=()
+                    if [[ $mode != default ]]; then opts+=("BOOT_TEST_FORMAT_VARIANT=$mode"); fi
+                    env "${opts[@]}" "$out/create" "$driver" "$id" "$sector" "$img" "$nested" "$out/random.bin"
+                    env "${opts[@]}" "$out/check" "$driver" "$id" "$img" "$out/random.bin" "$nested" "$sector"
+                    rm "$img"
+                    echo "NESTED_BOOT_READ_PASS $id $mode $sector"
+                done
+                ;;
+        esac
         if [[ $id == sysv ]]; then
             for selector in {1..32}; do
                 echo "SYSV selector=$selector sector=$sector"

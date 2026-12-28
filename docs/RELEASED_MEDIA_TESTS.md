@@ -2,6 +2,10 @@
 
 The [release manifest](../tests/qualified-releases.tsv) pins a Git revision, package, package SHA-256 and driver SHA-256 for each of the 48 registered drivers. Each job uses a temporary directory and freshly created images. The tests do not install BOOT, change the host's boot order or use its firmware keys.
 
+## Amiga directory tests
+
+OFS, FFS, PFS3, SFS and SFS2 keep the root file tests. Each named format also creates `/EFI/BOOT/KERNEL.EFI` and reopens it with the independent BOOT reader on both sector sizes. The firmware tests load the signed image from that directory. The initramfs stays in the volume root. These tests use freshly formatted media and do not establish compatibility with a particular release of AmigaOS.
+
 ## What the workflows exercise
 
 - [Signed test, distribution and project kernels](../.github/workflows/released-boot.yml) first formats the default profile with its own published driver. It writes a kernel and, where applicable, an initramfs. It closes the writer, opens a fresh reader and verifies the contents. Each boot uses a new guest disk, disposable signing keys and OVMF with Secure Boot enabled. The GPT partition GUID selects the volume containing the payload.
