@@ -45,7 +45,15 @@ case "$id" in
         ;;
 esac
 "$out/create" "$out/$id/"*.so "$id" "$sector" "$PWD/disk.img" "$file" "$out/random.bin"
-if [[ $fs == hfsplus ]]; then
+if [[ $fs == hfs ]]; then
+    map=$(od --endian=big -An -tu2 -j 1038 -N2 disk.img)
+    test "$((map * 512))" -ge 4096
+    echo "HFS volume bitmap offset=$((map * 512))"
+elif [[ $fs == udf ]]; then
+    block=$(od --endian=little -An -tu4 -j "$((97 * (sector < 2048 ? 2048 : sector) + 212))" -N4 disk.img)
+    test "$block" -eq "$((sector < 2048 ? 2048 : sector))"
+    echo "UDF logical block size=$block"
+elif [[ $fs == hfsplus ]]; then
     attr=$(od -An -tu1 -j1030 -N1 disk.img)
     if [[ $mode == journal ]]; then
         (( attr & 32 ))
@@ -56,7 +64,12 @@ if [[ $fs == hfsplus ]]; then
 fi
 if [[ $fs == affs ]]; then
     test "$(od -An -tx1 -N4 disk.img | tr -d '[:space:]')" = "444f530$dos"
-    echo "AFFS DOS$dos $mode path=$file"
+    # Verify the root's native hash table width before invoking Linux.
+    blocks=$(( $(stat -c %s disk.img) / sector ))
+    root=$(( (blocks + 1) / 2 ))
+    buckets=$(od --endian=big -An -tu4 -j "$((root*sector+12))" -N4 disk.img)
+    test "$buckets" -eq "$((sector / 4 - 56))"
+    echo "AFFS DOS$dos $mode path=$file block=$sector hash=$buckets"
 fi
 cp "$out/random.bin" expected
 image=$(apt-cache depends linux-image-generic | awk '/Depends: linux-image-6[.]8[.]0-[0-9]+-generic$/ {print $2}')
@@ -147,9 +160,9 @@ case "$id" in
         opts=ro
         write_opts=rw
         case "$id" in
-            ofs)
-                # OFS is formatted at the logical sector size. Give AFFS
-                # the actual block size instead of starting its probe at 512.
+            ofs|ffs)
+                # Both Amiga formatters match the logical sector size on
+                # fresh media. A 4Kn device cannot serve a 512-byte probe.
                 opts="ro,bs=$size"
                 write_opts="rw,bs=$size"
                 ;;

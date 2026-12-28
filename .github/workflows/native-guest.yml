@@ -3,7 +3,7 @@ name: Linux guest verification on freshly formatted media
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/native-guest.yml', 'tests/native/guest.sh']
+    paths: ['.github/workflows/native-guest.yml', 'tests/native/guest.sh', 'tests/qualified-releases.tsv']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ['swap bcachefs', 'reiserfs nilfs2', 'qnx4 qnx6', 'omfs bfs udf', 'adfs efs befs', 'hfs', 'hfsplus', 'sysv hpfs', 'ofs', 'ffs']
+        group: ['swap', 'bcachefs', 'reiserfs nilfs2', 'qnx4 qnx6', 'omfs bfs', 'udf', 'adfs efs', 'befs', 'hfs', 'hfsplus', 'sysv hpfs', 'ofs', 'ffs']
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,6 +38,7 @@ jobs:
           opts=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
           sudo apt-get "${opts[@]}" update
           sudo apt-get "${opts[@]}" install -y --no-install-recommends $packages
+          printf '| Driver | Variant | Logical | Physical | Result |\n|---|---|---:|---:|---|\n' >> "$GITHUB_STEP_SUMMARY"
           failed=0
           for id in $IDS; do
             variants=(default)
@@ -52,10 +53,13 @@ jobs:
               for geometry in 512:512 512:4096 4096:4096; do
                 IFS=: read -r sector physical <<< "$geometry"
                 echo "::group::$id $variant logical=$sector physical=$physical"
+                result=PASS
                 if ! bash tests/native/guest.sh "$out" "$id" "$sector" "$physical"; then
                   echo "::error::Failed $id $variant logical=$sector physical=$physical"
                   failed=1
+                  result=FAIL
                 fi
+                printf '| %s | %s | %s | %s | %s |\n' "$id" "$variant" "$sector" "$physical" "$result" >> "$GITHUB_STEP_SUMMARY"
                 echo "::endgroup::"
               done
             done

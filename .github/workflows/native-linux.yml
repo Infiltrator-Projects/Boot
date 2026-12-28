@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ['ext2 ext3 ext4', 'btrfs', 'f2fs', 'gfs2 ocfs2 nilfs2', 'xfs xfs4 jfs', 'minix1 minix2 minix3', 'fat12 fat16 fat32', 'exfat ntfs']
+        group: ['ext2 ext3 ext4', 'btrfs', 'f2fs', 'gfs2', 'ocfs2 nilfs2', 'xfs xfs4', 'jfs', 'minix1 minix2 minix3', 'fat12 fat16 fat32', 'exfat ntfs']
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,8 +38,10 @@ jobs:
             ext*) packages=e2fsprogs ;;
             btrfs) packages=btrfs-progs ;;
             f2fs) packages=f2fs-tools ;;
-            gfs2*) packages='gfs2-utils ocfs2-tools nilfs-tools' ;;
-            xfs*) packages='xfsprogs jfsutils' ;;
+            gfs2) packages=gfs2-utils ;;
+            ocfs2*) packages='ocfs2-tools nilfs-tools' ;;
+            xfs*) packages=xfsprogs ;;
+            jfs) packages=jfsutils ;;
             minix*) packages=util-linux ;;
             fat*) packages=dosfstools ;;
             exfat*) packages='exfatprogs ntfs-3g' ;;
@@ -47,6 +49,7 @@ jobs:
           opts=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
           sudo apt-get "${opts[@]}" update
           sudo apt-get "${opts[@]}" install -y --no-install-recommends $packages
+          printf '| Driver | Profile | Formatter | Result |\n|---|---|---|---|\n' >> "$GITHUB_STEP_SUMMARY"
           failed=0
           for id in $IDS; do
             profiles=(default)
@@ -59,10 +62,13 @@ jobs:
               fi
               for origin in provider native; do
                 echo "::group::$id $profile $origin"
+                result=PASS
                 if ! bash tests/native/linux.sh "$out" "$id" "$origin" "$profile"; then
                   echo "::error::Failed $id profile=$profile origin=$origin"
                   failed=1
+                  result=FAIL
                 fi
+                printf '| %s | %s | %s | %s |\n' "$id" "$profile" "$origin" "$result" >> "$GITHUB_STEP_SUMMARY"
                 echo "::endgroup::"
                 if mountpoint -q "$out/media/mnt"; then exit 1; fi
                 rmdir "$out/media/mnt"
