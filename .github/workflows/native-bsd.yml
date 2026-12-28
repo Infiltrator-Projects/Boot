@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-name: FreeBSD UFS native media exchange
+name: FreeBSD UFS volume exchange and native check
 on:
   push:
     branches: [qualification/original-os]
