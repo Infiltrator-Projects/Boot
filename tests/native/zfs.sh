@@ -29,6 +29,7 @@ if test "$origin" = native && test "$2" = write; then
     zpool export "$pool"
     active=0
 fi
+nested=EXCHANGE/the-original-operating-system-wrote-this-long-filename-to-a-native-zap.bin
 for pass in 1 2; do
     if ! zpool import -d "$dev" -R "$root" -f "$pool"; then
         zdb -l "$dev" || true
@@ -46,6 +47,11 @@ for pass in 1 2; do
             else cp proof.bin "$mnt/PROOF.BIN"; fi
             cp replacement.bin "$mnt/PROOF.BIN"
             cp keep.bin "$mnt/KEEP.BIN"
+            mkdir "$mnt/EXCHANGE"
+            cp created.bin "$mnt/$nested"
+            dd if=driver.bin of="$mnt/EXCHANGE/sparse.bin" bs=65536 seek=3 2>/dev/null
+            truncate -s 196608 sparse-ref.bin
+            cat driver.bin >> sparse-ref.bin
         fi
         cmp replacement.bin "$mnt/PROOF.BIN"
     else
@@ -54,6 +60,8 @@ for pass in 1 2; do
         else test ! -e "$mnt/NEW.BIN"; fi
     fi
     cmp keep.bin "$mnt/KEEP.BIN"
+    cmp created.bin "$mnt/$nested"
+    cmp sparse-ref.bin "$mnt/EXCHANGE/sparse.bin"
     zpool scrub -w "$pool"
     test "$(zpool get -H -o value health "$pool")" = ONLINE
     zpool status "$pool" | grep -F 'with 0 errors'

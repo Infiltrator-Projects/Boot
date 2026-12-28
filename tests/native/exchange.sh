@@ -11,6 +11,13 @@ so=("$out/$id/"*.so)
 check() { "$out/check" "$so" "$id" "$1" "$2.bin" "/$3.BIN" 512; }
 check "$origin.img" replacement PROOF
 check "$origin.img" keep KEEP
+if test "$id" = zfs; then
+    for sector in 512 4096; do
+        for pair in PROOF.BIN:replacement KEEP.BIN:keep EXCHANGE/the-original-operating-system-wrote-this-long-filename-to-a-native-zap.bin:created EXCHANGE/sparse.bin:sparse-ref; do
+            "$out/check" "$so" "$id" "$origin.img" "${pair#*:}.bin" "/${pair%:*}" "$sector"
+        done
+    done
+fi
 echo "OS_READ_PASS $id $origin"
 "$out/create" --exchange "$origin.img" "$so" "$id" 512 "$origin-back.img" \
    /PROOF.BIN driver.bin /NEW.BIN created.bin
