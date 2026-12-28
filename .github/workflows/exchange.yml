@@ -50,7 +50,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   write:
-    runs-on: ${{ inputs.os }}
+    runs-on: ${{ inputs.os == 'freebsd' && 'ubuntu-24.04' || inputs.os }}
     timeout-minutes: 15
     needs: make
     steps:
@@ -66,6 +66,15 @@ jobs:
         run: ./tests/native/windows.ps1 $env:ID $env:ORIGIN write
       - if: runner.os == 'macOS'
         run: python3 tests/native/macos.py "$ID" "$ORIGIN" write
+      - if: inputs.os == 'freebsd'
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b
+        with:
+          release: '14'
+          envs: 'ID ORIGIN'
+          copyback: true
+          run: |
+            set -eu
+            sh tests/native/freebsd.sh "$ID" "$ORIGIN" write
       - uses: actions/upload-artifact@v4
         with:
           name: changed-${{ inputs.id }}-${{ inputs.origin }}
@@ -107,7 +116,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
   verify:
-    runs-on: ${{ inputs.os }}
+    runs-on: ${{ inputs.os == 'freebsd' && 'ubuntu-24.04' || inputs.os }}
     timeout-minutes: 15
     needs: modify
     steps:
@@ -123,3 +132,12 @@ jobs:
         run: ./tests/native/windows.ps1 $env:ID $env:ORIGIN verify
       - if: runner.os == 'macOS'
         run: python3 tests/native/macos.py "$ID" "$ORIGIN" verify
+      - if: inputs.os == 'freebsd'
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b
+        with:
+          release: '14'
+          envs: 'ID ORIGIN'
+          copyback: false
+          run: |
+            set -eu
+            sh tests/native/freebsd.sh "$ID" "$ORIGIN" verify
