@@ -65,6 +65,7 @@ exec </dev/ttyS0 >/dev/ttyS0 2>&1
 trap '/bin/busybox poweroff -f' EXIT
 $b mount -t proc proc /proc
 $b grep -qw boot_common_v2_trial /proc/cmdline
+echo "BOOT_V2_RELEASE=$($b uname -r)"
 echo BOOT_COMMON_V2_LINUX_INITRAMFS_PASS
 GUEST
     chmod +x "$work/ram/init"
@@ -148,7 +149,7 @@ run(){
     if [[ $phase == boot ]]; then boot_status=$status; else test "$status" = 0; fi
 }
 run enroll 60
-if [[ -n $kernel ]]; then run boot 120; else run boot 80; fi
+if [[ -n $kernel ]]; then run boot 240; else run boot 80; fi
 dd if="$disk" of="$work/after.img" bs=1M skip=1 count=64 status=none
 if ! mcopy -i "$work/after.img" ::/EFI/InfiltratorOS/BOOT/BOOT.log "$work/BOOT.log"; then
     tail -n 120 "$work/"{enroll,boot}.log >&2 || true
@@ -163,10 +164,14 @@ grep -Fq "Common V2 authenticated reader: $module" "$work/log.txt"
 grep -Fq 'Common V2 module rejected: BAD.so' "$work/log.txt"
 grep -Fq 'Common V2 module rejected: REVOKED.so' "$work/log.txt"
 grep -Fq 'Common V2 module rejected: UNTRUSTED.so' "$work/log.txt"
+if grep -Fq 'Common V2 allocation ' "$work/log.txt"; then echo 'Driver allocation check failed' >&2; exit 1; fi
 grep -Fiq "Launching 'KERNEL.EFI'" "$work/log.txt"
 if [[ -n $kernel ]]; then
     grep -aFq 'BOOT_COMMON_V2_LINUX_INITRAMFS_PASS' "$work/boot.log"
     test "$boot_status" = 0
+    if [[ -n ${BOOT_V2_EXPECT_RELEASE:-} ]]; then
+        grep -aFq "BOOT_V2_RELEASE=$BOOT_V2_EXPECT_RELEASE" "$work/boot.log"
+    fi
     verdict=INITRAMFS_PASS
 else
     grep -aFq 'KERNEL_RECEIVED_UEFI_MEMORY_MAP_AND_EXITED_BOOT_SERVICES' "$work/boot.log"
