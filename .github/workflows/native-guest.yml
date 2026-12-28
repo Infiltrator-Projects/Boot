@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ['swap bcachefs', 'reiserfs nilfs2', 'qnx4 qnx6', 'omfs bfs udf', 'adfs efs befs', 'hfs hfsplus', 'sysv hpfs']
+        group: ['swap bcachefs', 'reiserfs nilfs2', 'qnx4 qnx6', 'omfs bfs udf', 'adfs efs befs', 'hfs hfsplus', 'sysv hpfs', 'ofs', 'ffs']
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,14 +40,23 @@ jobs:
           sudo apt-get "${opts[@]}" install -y --no-install-recommends $packages
           failed=0
           for id in $IDS; do
-            for geometry in 512:512 512:4096 4096:4096; do
-              IFS=: read -r sector physical <<< "$geometry"
-              echo "::group::$id logical=$sector physical=$physical"
-              if ! bash tests/native/guest.sh "$out" "$id" "$sector" "$physical"; then
-                echo "::error::Failed $id logical=$sector physical=$physical"
-                failed=1
-              fi
-              echo "::endgroup::"
+            variants=(default)
+            case "$id" in
+              ofs) variants+=(2 4) ;;
+              ffs) variants+=(3 5) ;;
+            esac
+            for variant in "${variants[@]}"; do
+              unset BOOT_TEST_FORMAT_VARIANT
+              if [[ $variant != default ]]; then export BOOT_TEST_FORMAT_VARIANT=$variant; fi
+              for geometry in 512:512 512:4096 4096:4096; do
+                IFS=: read -r sector physical <<< "$geometry"
+                echo "::group::$id $variant logical=$sector physical=$physical"
+                if ! bash tests/native/guest.sh "$out" "$id" "$sector" "$physical"; then
+                  echo "::error::Failed $id $variant logical=$sector physical=$physical"
+                  failed=1
+                fi
+                echo "::endgroup::"
+              done
             done
           done
           exit "$failed"

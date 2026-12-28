@@ -13,13 +13,35 @@ esac
 echo "Guest medium $id logical=$sector physical=$physical"
 case "$id" in
     swap) fs= ;;
+    ofs|ffs) fs=affs ;;
     qnx4|qnx6|bfs|omfs|udf|reiserfs|bcachefs|nilfs2|hfs|hfsplus|adfs|efs|befs|sysv|hpfs) fs=$id ;;
     *) exit 2 ;;
 esac
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
-"$out/create" "$out/$id/"*.so "$id" "$sector" "$PWD/disk.img" /PROOF.BIN "$out/random.bin"
+file=/PROOF.BIN
+mode=read
+case "$id" in
+    bcachefs|nilfs2|reiserfs|omfs|bfs|udf|hfs|hfsplus|sysv|hpfs) mode=write ;;
+    ofs|ffs)
+        # Linux AFFS supports DOS0-5. Directory-cache disks (4 and 5)
+        # are explicitly read-only in fs/affs/super.c.
+        file=/EFI/BOOT/KERNEL.EFI
+        case "$id:${BOOT_TEST_FORMAT_VARIANT:-default}" in
+            ofs:default) dos=0; mode=write ;;
+            ffs:default) dos=1; mode=write ;;
+            ofs:2|ffs:3) dos=$BOOT_TEST_FORMAT_VARIANT; mode=write ;;
+            ofs:4|ffs:5) dos=$BOOT_TEST_FORMAT_VARIANT ;;
+            *) exit 2 ;;
+        esac
+        ;;
+esac
+"$out/create" "$out/$id/"*.so "$id" "$sector" "$PWD/disk.img" "$file" "$out/random.bin"
+if [[ $fs == affs ]]; then
+    test "$(od -An -tx1 -N4 disk.img | tr -d '[:space:]')" = "444f530$dos"
+    echo "AFFS DOS$dos $mode path=$file"
+fi
 cp "$out/random.bin" expected
 image=$(apt-cache depends linux-image-generic | awk '/Depends: linux-image-6[.]8[.]0-[0-9]+-generic$/ {print $2}')
 test -n "$image"
@@ -43,6 +65,9 @@ install -m755 "$busybox" root/bin/busybox
 ln -s busybox root/bin/sh
 mv expected root/expected
 printf "%s\n" "$id" >root/format
+printf "%s\n" "$fs" >root/filesystem
+printf "%s\n" "$mode" >root/mode
+printf "%s\n" "$file" >root/file
 printf "%s\n" "$sector" >root/sector
 printf "%s\n" "$physical" >root/physical
 : >root/load
@@ -87,6 +112,9 @@ physical=$(cat /sys/block/vda/queue/physical_block_size)
 test "$physical" -eq "$(cat /physical)"
 echo "GUEST_GEOMETRY logical=$size physical=$physical"
 id=$(cat /format)
+fs=$(cat /filesystem)
+mode=$(cat /mode)
+file=$(cat /file)
 case "$id" in
     swap)
         swapon /dev/vda
@@ -105,15 +133,15 @@ case "$id" in
             bcachefs) opts=ro,nochanges ;;
             nilfs2) opts=ro,norecovery ;;
         esac
-        mount -t "$id" -o "$opts" /dev/vda /mnt
+        mount -t "$fs" -o "$opts" /dev/vda /mnt
         ls -la /mnt
-        cmp /expected /mnt/PROOF.BIN
+        cmp /expected "/mnt$file"
         umount /mnt
         echo "KERNEL_READ_PASS $id $size"
-        case "$id" in
-            bcachefs|nilfs2|reiserfs|omfs|bfs|udf|hfs|hfsplus|sysv|hpfs)
+        case "$mode" in
+            write)
                 echo "Guest mounting $id writable"
-                mount -t "$id" -o rw /dev/vda /mnt
+                mount -t "$fs" -o rw /dev/vda /mnt
                 echo "Guest creating $id /FROMOS.BIN"
                 cp /expected /mnt/FROMOS.BIN
                 echo "Guest syncing $id"
@@ -121,8 +149,8 @@ case "$id" in
                 echo "Guest closing $id"
                 umount /mnt
                 echo "Guest checking $id read-only"
-                mount -t "$id" -o "$opts" /dev/vda /mnt
-                cmp /expected /mnt/PROOF.BIN
+                mount -t "$fs" -o "$opts" /dev/vda /mnt
+                cmp /expected "/mnt$file"
                 cmp /expected /mnt/FROMOS.BIN
                 umount /mnt
                 echo "KERNEL_WRITE_PASS $id $size"
@@ -147,10 +175,13 @@ case "$id" in
         grep -F "KERNEL_SWAP_PASS $id $sector" serial.log
         "$out/create" --exchange disk.img "$out/$id/"*.so "$id" "$sector" reread.img /unused "$out/random.bin"
         ;;
-    bcachefs|nilfs2|reiserfs|omfs|bfs|udf|hfs|hfsplus|sysv|hpfs)
-        grep -F "KERNEL_WRITE_PASS $id $sector" serial.log
-        "$out/check" "$out/$id/"*.so "$id" disk.img "$out/random.bin" /FROMOS.BIN "$sector"
+    *)
+        grep -F "KERNEL_READ_PASS $id $sector" serial.log
+        if [[ $mode == write ]]; then
+            grep -F "KERNEL_WRITE_PASS $id $sector" serial.log
+            "$out/check" "$out/$id/"*.so "$id" disk.img "$out/random.bin" /FROMOS.BIN "$sector"
+        fi
+        "$out/check" "$out/$id/"*.so "$id" disk.img "$out/random.bin" "$file" "$sector"
         ;;
-    *) grep -F "KERNEL_READ_PASS $id $sector" serial.log ;;
 esac
 echo "GUEST_EXCHANGE_PASS $id logical=$sector physical=$physical"

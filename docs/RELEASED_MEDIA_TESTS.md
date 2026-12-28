@@ -32,6 +32,12 @@ The writer verifies the timestamp records and the MINIX superblock magic.
 The firmware reader independently checks the resulting geometry, name
 limit where applicable, directory entry and payload.
 
+## Independent operating-system checks
+
+The [Linux exchange](../.github/workflows/native-linux.yml) uses both the native formatter and the released driver. Each side writes files for the other to read, and Linux removes the newly created file before checking the filesystem. The two origins are reported separately.
+
+The [guest tests](../.github/workflows/native-guest.yml) verify the reported logical and physical sector sizes before accessing a disk. A pass on 512e does not qualify the 4Kn case. Linux AFFS reads the nested kernel path on DOS0 through DOS5 and writes a second file on DOS0 through DOS3. The Linux driver treats the directory-cache formats DOS4 and DOS5 as read-only. The BOOT release matrix separately exercises DOS6 and DOS7. These tests provide evidence of Linux interoperability, with AmigaOS testing still required.
+
 ## Allocation lifetime
 
 Common V2 storage owns EFI loader data pages for each live provider allocation. Allocation size, volume ownership and boundary guards are checked at release. A mismatch invalidates the storage context. This keeps temporary provider buffers separate from firmware pool allocations for file handles and menu strings. The allocator is exercised by `bash tests/host-common-v2-storage.sh` without touching firmware.
