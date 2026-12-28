@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Check native kernel media using updated readers
+on:
+  push:
+    branches: [qualification/original-os]
+    paths: ['.github/workflows/native-readers.yml', 'tests/native/readers.tsv', 'tests/native/readers.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ['f2fs', 'nilfs2', 'gfs2', 'ocfs2', 'jfs']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Infiltrator-Projects/Libraries
+          ref: 7144c0112fef8938c61a75549ba0ca692bb97206
+          path: .common-v2
+          persist-credentials: false
+      - name: Get the selected driver source and library revision
+        id: pin
+        env:
+          ID: ${{ matrix.group }}
+        run: |
+          set -euo pipefail
+          read -r name repo ref lib < <(awk -v id="$ID" '$1==id' tests/native/readers.tsv)
+          test "$name" = "$ID"
+          echo "repo=$repo" >> "$GITHUB_OUTPUT"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "lib=$lib" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: Infiltrator-Projects/${{ steps.pin.outputs.repo }}
+          ref: ${{ steps.pin.outputs.ref }}
+          persist-credentials: false
+          path: candidate
+      - uses: actions/checkout@v4
+        with:
+          repository: Infiltrator-Projects/Libraries
+          ref: ${{ steps.pin.outputs.lib }}
+          persist-credentials: false
+          path: candidate/Libraries
+      - name: Test clean native volumes and both write directions
+        env:
+          IDS: ${{ matrix.group }}
+        run: |
+          set -euo pipefail
+          export COMMON_INCLUDE_DIR="$PWD/.common-v2/include"
+          out="$RUNNER_TEMP/native"
+          mkdir "$out"
+          bash tests/native/readers.sh "$out" "$IDS"
+          case "$IDS" in
+            f2fs) packages=f2fs-tools ;;
+            nilfs2) packages=nilfs-tools ;;
+            gfs2) packages=gfs2-utils ;;
+            ocfs2) packages=ocfs2-tools ;;
+            jfs) packages=jfsutils ;;
+          esac
+          opts=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+          sudo apt-get "${opts[@]}" update
+          sudo apt-get "${opts[@]}" install -y --no-install-recommends $packages
+          failed=0
+          for id in $IDS; do
+            bash tests/native/prepare.sh "$out" "$id"
+            for origin in provider native; do
+              echo "::group::$id $origin"
+              if ! bash tests/native/linux.sh "$out" "$id" "$origin"; then
+                echo "::error::Failed $id $origin"
+                failed=1
+              fi
+              echo "::endgroup::"
+              if mountpoint -q "$out/media/mnt"; then exit 1; fi
+              rmdir "$out/media/mnt"
+            done
+            mv "$out/media" "$out/$id/disk"
+          done
+          exit "$failed"
+      - name: Preserve both unmounted test images for byte-level regression tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.group }}
+          retention-days: 4
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/native/${{ matrix.group }}/disk/provider.img
+            ${{ runner.temp }}/native/${{ matrix.group }}/disk/native.img
+            ${{ runner.temp }}/native/${{ matrix.group }}/disk/*.bin

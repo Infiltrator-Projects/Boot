@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Native Linux round trips and cross-platform checks
+on:
+  push:
+    branches: [qualification/original-os]
+    paths: ['.github/workflows/native-linux.yml', 'tests/native/linux.sh', 'tests/native/exchange.sh', 'tests/native/prepare.sh', 'tests/released_media.c']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ['ext2 ext3 ext4', 'btrfs f2fs', 'gfs2 ocfs2 nilfs2', 'xfs jfs', 'minix1 minix2 minix3', 'fat12 fat16 fat32', 'exfat ntfs']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: Infiltrator-Projects/Libraries
+          ref: 7144c0112fef8938c61a75549ba0ca692bb97206
+          path: .common-v2
+          persist-credentials: false
+      - name: Probe both formatters independently on actual kernel mounts
+        env:
+          IDS: ${{ matrix.group }}
+        run: |
+          set -euo pipefail
+          export COMMON_INCLUDE_DIR="$PWD/.common-v2/include"
+          out="$RUNNER_TEMP/native"
+          mkdir "$out"
+          bash tests/released-readers.sh "$out" $IDS
+          case "$IDS" in
+            ext*) packages=e2fsprogs ;;
+            btrfs*) packages='btrfs-progs f2fs-tools' ;;
+            gfs2*) packages='gfs2-utils ocfs2-tools nilfs-tools' ;;
+            xfs*) packages='xfsprogs jfsutils' ;;
+            minix*) packages=util-linux ;;
+            fat*) packages=dosfstools ;;
+            exfat*) packages='exfatprogs ntfs-3g' ;;
+          esac
+          opts=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+          sudo apt-get "${opts[@]}" update
+          sudo apt-get "${opts[@]}" install -y --no-install-recommends $packages
+          failed=0
+          for id in $IDS; do
+            bash tests/native/prepare.sh "$out" "$id"
+            for origin in provider native; do
+              echo "::group::$id $origin"
+              if ! bash tests/native/linux.sh "$out" "$id" "$origin"; then
+                echo "::error::Failed $id $origin"
+                failed=1
+              fi
+              echo "::endgroup::"
+              if mountpoint -q "$out/media/mnt"; then exit 1; fi
+              rmdir "$out/media/mnt"
+            done
+            mv "$out/media" "$out/$id/disk"
+          done
+          exit "$failed"

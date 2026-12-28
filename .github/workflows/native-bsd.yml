@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: FreeBSD UFS volume exchange and native check
+on:
+  push:
+    branches: [qualification/original-os]
+    paths: ['.github/workflows/native-bsd.yml', 'tests/native/freebsd.sh']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exchange:
+    strategy:
+      fail-fast: false
+      matrix:
+        id: [ufs1, ufs2]
+        origin: [native, provider]
+    uses: ./.github/workflows/exchange.yml
+    with:
+      id: ${{ matrix.id }}
+      origin: ${{ matrix.origin }}
+      os: freebsd

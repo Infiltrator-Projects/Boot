@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Build the pinned exFAT candidate for Windows media exchange.
+name: Native Windows exchange
+on:
+  push:
+    branches: [qualification/original-os]
+    paths: ['.github/workflows/native-windows.yml', 'tests/native/windows.ps1', 'tests/native/vhd.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exchange:
+    strategy:
+      fail-fast: false
+      matrix:
+        id: [ntfs, exfat, fat32]
+        origin: [native, provider]
+    uses: ./.github/workflows/exchange.yml
+    with:
+      id: ${{ matrix.id }}
+      origin: ${{ matrix.origin }}
+      os: windows-2025

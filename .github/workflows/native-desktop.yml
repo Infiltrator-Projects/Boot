@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Native macOS exchange
+on:
+  push:
+    branches: [qualification/original-os]
+    paths: ['.github/workflows/native-desktop.yml', 'tests/native/macos.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exchange:
+    strategy:
+      fail-fast: false
+      matrix:
+        id: [apfs, hfsplus]
+        origin: [native, provider]
+    uses: ./.github/workflows/exchange.yml
+    with:
+      id: ${{ matrix.id }}
+      origin: ${{ matrix.origin }}
+      os: macos-15
