@@ -112,10 +112,7 @@ static int read_disk(void *ctx, uint32_t id, uint64_t off, void *buf, uint32_t b
      * Firmware independently validates the snapshotted media identifier. */
     return EFI_ERROR(boot_call5_wrapper(v->disk->ReadDisk,v->disk,id,off,bytes,buf)) ? -1 : 0;
 }
-static void *allocate(void *ctx, size_t bytes)
-{ (void)ctx; return AllocatePool(bytes); }
-static void release(void *ctx, void *p)
-{ (void)ctx; FreePool(p); }
+#include "common_v2_uefi_pool.h"
 
 EFI_STATUS BootV2UefiStorageInit(BootV2UefiStorage *v, EFI_HANDLE handle)
 {
