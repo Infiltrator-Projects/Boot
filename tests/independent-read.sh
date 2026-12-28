@@ -48,7 +48,8 @@ case "$id" in
     ;;
   hfs)
     export HOME="$work"
-    hmount -r volume.img
+    chmod a-w volume.img
+    hmount volume.img
     hcopy -r :PROOF.BIN extracted
     humount
     cmp proof.bin extracted
