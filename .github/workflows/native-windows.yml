@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Includes the source-built exFAT candidate during this exchange.
+# Build the pinned exFAT candidate for Windows media exchange.
 name: Native Windows exchange
 on:
   push:
     branches: [qualification/original-os]
-    paths: ['tests/native/windows.ps1', 'tests/native/vhd.py']
+    paths: ['.github/workflows/native-windows.yml', 'tests/native/windows.ps1', 'tests/native/vhd.py']
   workflow_dispatch:
 permissions:
   contents: read

@@ -82,7 +82,13 @@ int main(int argc,char **argv)
     assert(boot_v2_host_init(&host,&storage)==IFS_FS_OK);
     assert(core->probe(&host,&variant)==IFS_FS_OK);
     IfsFsVolumeInfoV2 info={.structure_bytes=sizeof(info)};
-    assert(core->mount(&host,&volume,&info)==IFS_FS_OK&&volume);
+    int mounted=core->mount(&host,&volume,&info);
+    if(mounted!=IFS_FS_OK||!volume){
+        fprintf(stderr,"BOOT %s mount failed on %s with status %d\n",argv[2],argv[3],mounted);
+        close(media.fd);
+        boot_v2_elf_unload(&elf_host,&image);
+        return 1;
+    }
     assert(info.variant==variant&&info.total_bytes&&info.total_bytes<=media.bytes&&info.free_bytes<=info.total_bytes);
     char name[4096];IfsFsEntryV2 entry={.structure_bytes=sizeof(entry),.name=name,.name_capacity=sizeof(name)};
     assert(core->stat(volume,"/",&entry)==IFS_FS_OK&&entry.type==IFS_FS_ENTRY_DIRECTORY);
