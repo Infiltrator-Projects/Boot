@@ -13,6 +13,7 @@ static unsigned media_variant(const char *id)
     if (!end || *end ||
         !((!strcmp(id,"hfsplus") && (n==4 || n==5)) ||
           (!strcmp(id,"qnx6") && (n==2 || (n>=4 && n<=9))) ||
+          ((!strcmp(id,"minix1")||!strcmp(id,"minix2")) && n==30) ||
           (!strcmp(id,"cpm") && (n==2 || n==5 || n==6)) ||
           (!strcmp(id,"ofs") && (n==2 || n==4 || n==6)) ||
           (!strcmp(id,"ffs") && (n==3 || n==5 || n==7)) ||
@@ -25,12 +26,15 @@ static unsigned media_variant(const char *id)
 static unsigned media_probe_id(const char *id,unsigned n)
 {
     if(!strcmp(id,"qnx6"))return n==2?2:1+n%2;
+    if(!strcmp(id,"minix1"))return 1;
+    if(!strcmp(id,"minix2"))return 2;
     if(!strcmp(id,"cpm"))return n==5?1:2;
     return n;
 }
 static unsigned media_block_bytes(const char *id,unsigned n)
 {
     if(!strcmp(id,"qnx6"))return n==2?4096:512u<<((n-4)/2);
+    if(!strcmp(id,"minix1")||!strcmp(id,"minix2"))return 1024;
     if(!strcmp(id,"cpm"))return n==5?1024:2048;
     return 0;
 }

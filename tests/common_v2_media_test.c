@@ -100,6 +100,7 @@ int main(int argc,char **argv)
     if(alternate){
         unsigned block=media_block_bytes(argv[2],alternate);
         assert(!block || info.block_bytes==block);
+        if(alternate==30)assert(info.max_name_bytes==30);
     }
     assert(info.variant==variant&&info.total_bytes&&info.total_bytes<=media.bytes&&info.free_bytes<=info.total_bytes);
     char name[4096];IfsFsEntryV2 entry={.structure_bytes=sizeof(entry),.name=name,.name_capacity=sizeof(name)};

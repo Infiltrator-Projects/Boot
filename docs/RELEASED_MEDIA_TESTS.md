@@ -1,6 +1,6 @@
 # Filesystem release tests in BOOT
 
-The [release manifest](../tests/qualified-releases.tsv) pins a Git revision, package, package SHA-256 and driver SHA-256 for each of the 46 registered profiles. Each job uses a temporary directory and freshly created images. The tests do not install BOOT, change the host's boot order or use its firmware keys.
+The [release manifest](../tests/qualified-releases.tsv) pins a Git revision, package, package SHA-256 and driver SHA-256 for each of the 48 registered drivers. Each job uses a temporary directory and freshly created images. The tests do not install BOOT, change the host's boot order or use its firmware keys.
 
 ## What the workflows exercise
 
@@ -10,7 +10,23 @@ The [release manifest](../tests/qualified-releases.tsv) pins a Git revision, pac
 
 The small EFI payload retrieves the memory map and exits Boot Services. The larger trials run a distribution EFI stub and a kernel compiled from the pinned Kernel source using [the test configuration](../tests/released-kernel.sh). The initramfs checks the kernel command line, records the running kernel version and powers off. The project trial requires the recorded version to match the build exactly.
 
-The CP/M default PCW180 image holds 184,320 bytes. It uses the small signed payload in user area 00. Swap1 has no file namespace and receives format and probe tests only. A firmware FAT implementation can own a FAT volume before BOOT runs. The scripts distinguish that route from a Common V2 mount.
+The CP/M default PCW180 image holds 184,320 bytes. It uses the small signed payload in user area 00. Swap0 and Swap1 have no file namespace and receive format and probe tests only. The remaining 46 drivers can carry file payloads. A firmware FAT implementation can own a FAT volume before BOOT runs. The scripts distinguish that route from a Common V2 mount.
+
+## Media variants
+
+The System V driver owns eight formats. All 32 formatter inputs are
+exercised with the applicable layout hints. The release tests also cover
+the four OFS and four FFS modes, PFS1 and PFS2 disk types, VMFS3 and
+VMFS5, four PCW formats, six HFS+ and HFSX combinations, 14- and 30-byte
+MINIX V1 and V2 names, and both Power-Safe byte orders. QNX6 requires a
+block at least as wide as the logical sector. The 512-byte sector suite
+uses all eight QNX6 formats. The 4096-byte suite uses the two that fit.
+
+These checks distinguish a formatter input from the detected filesystem.
+For example, the CP/M timestamp choices share the two PCW probe identities.
+The writer verifies the timestamp records and the MINIX superblock magic.
+The firmware reader independently checks the resulting geometry, name
+limit where applicable, directory entry and payload.
 
 ## Allocation lifetime
 

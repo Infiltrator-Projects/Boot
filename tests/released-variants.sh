@@ -9,6 +9,7 @@ media_variants() {
         pfs3) variants=(2) ;;
         vmfs) variants=(5) ;;
         cpm) variants=(2 5 6) ;;
+        minix1|minix2) variants=(30) ;;
         hfsplus) variants=(4 5 5j 5f 5jf) ;;
         qnx6)
             variants=(2)

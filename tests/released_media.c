@@ -185,6 +185,19 @@ int main(int argc,char **argv)
         TRY("format",v->format(&h,p.format_variant,
                                (p.flags&IFS_FS_FORMAT_ACCEPTS_LABEL)?"QA":NULL,0));
         if(!d.writes)return 1;
+        if(alternate==30){
+            unsigned char magic[2];
+            unsigned expected=!strcmp(argv[2],"minix1")?0x138fu:0x2478u;
+            if(pread(fd,magic,sizeof magic,1024+16)!=(ssize_t)sizeof magic||
+               (magic[0]|(unsigned)magic[1]<<8)!=expected)return 1;
+        }
+        if(!strcmp(argv[2],"cpm")){
+            unsigned char dir[128];
+            const off_t base=(alternate==2||alternate==6)?9216:4608;
+            if(pread(fd,dir,sizeof dir,base)!=(ssize_t)sizeof dir||
+               dir[0]!=0x20||dir[12]!=(alternate>=5?17:1)||
+               dir[96]!=(alternate>=5?0x21:0xe5))return 1;
+        }
         if(alternate && !strcmp(argv[2],"hfsplus")){
             unsigned char vh[8];
             if(pread(fd,vh,sizeof vh,1024)!=(ssize_t)sizeof vh || vh[0]!='H' ||
@@ -217,6 +230,7 @@ int main(int argc,char **argv)
         if(alternate){
             unsigned block=media_block_bytes(argv[2],alternate);
             if(info.variant!=p.probe_variant || (block && info.block_bytes!=block))return 1;
+            if(alternate==30&&info.max_name_bytes!=30)return 1;
         }
         for(int i=5;i<argc;i+=2){
             const char *path=argv[i];
