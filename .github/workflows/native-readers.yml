@@ -83,3 +83,14 @@ jobs:
             mv "$out/media" "$out/$id/disk"
           done
           exit "$failed"
+      - name: Preserve both unmounted test images for byte-level regression tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.group }}
+          retention-days: 4
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/native/${{ matrix.group }}/disk/provider.img
+            ${{ runner.temp }}/native/${{ matrix.group }}/disk/native.img
+            ${{ runner.temp }}/native/${{ matrix.group }}/disk/*.bin
