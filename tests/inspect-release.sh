@@ -7,6 +7,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 manifest="$(dirname "$0")/qualified-releases.tsv"
 changed=0
+mismatches=0
 if [[ $# == 1 && $1 == changed ]]; then
     changed=1
     awk -F '\t' 'NF!=7||seen[$1]++||ids[$2]++{exit 1}END{if(NR!=48)exit 1}' "$manifest"
@@ -29,7 +30,8 @@ for repo in "$@"; do
         read -r pinned id version expected name revision module < <(awk -v r="$repo" '$1==r' "$manifest")
         if [[ $version == "$tag" ]]; then
             [[ $pinned == "$repo" && $name == "$asset" && sha256:$expected == "$declared" ]]
-            continue
+            # A build on another runner can produce a different ELF.
+            # Recompute the hash from the published archive even for pinned tags.
         fi
     fi
     file=$dir/package.deb
@@ -39,6 +41,8 @@ for repo in "$@"; do
     [[ sha256:$digest == "$declared" ]]
     source=$(gh api "repos/$project/commits/$tag" --jq .sha)
     [[ $source =~ ^[0-9a-f]{40}$ ]]
+    [[ $(dpkg-deb -f "$file" Version) == "${tag#v}" ]]
+    [[ $(dpkg-deb -f "$file" Architecture) == amd64 ]]
     recorded=$(dpkg-deb -f "$file" X-Infiltrator-Source-Revision)
     [[ -z $recorded || $recorded == "$source" ]]
     dpkg-deb -x "$file" "$dir/root"
@@ -52,6 +56,15 @@ for repo in "$@"; do
     if (( changed )); then
         expected_id=$(awk -v r="$repo" '$1==r{print $2}' "$manifest")
         [[ $id == "$expected_id" ]]
+        if [[ $version == "$tag" ]]; then
+            if [[ $revision == "$source" && $module == "$binary" ]]; then
+                echo "VERIFIED $repo $tag $binary"
+                continue
+            fi
+            echo "::error::Published source or module differs from manifest for $repo $tag"
+            mismatches=$((mismatches+1))
+        fi
     fi
     printf 'CANDIDATE\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$repo" "$id" "$tag" "$digest" "$asset" "$source" "$binary"
 done
+exit "$((mismatches != 0))"
