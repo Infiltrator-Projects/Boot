@@ -2,8 +2,8 @@
 name: Native macOS exchange
 on:
   push:
-    branches: [qualification/original-os]
-    paths: ['.github/workflows/native-desktop.yml', 'tests/native/macos.py']
+    branches: [main]
+    paths: ['.github/workflows/exchange.yml', 'tests/native/exchange.sh', 'tests/native/prepare.sh', '.github/workflows/native-desktop.yml', 'tests/native/macos.py']
   workflow_dispatch:
 permissions:
   contents: read

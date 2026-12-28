@@ -3,8 +3,8 @@
 name: Native Windows exchange
 on:
   push:
-    branches: [qualification/original-os]
-    paths: ['.github/workflows/native-windows.yml', 'tests/native/windows.ps1', 'tests/native/vhd.py']
+    branches: [main]
+    paths: ['.github/workflows/exchange.yml', 'tests/native/exchange.sh', 'tests/native/prepare.sh', '.github/workflows/native-windows.yml', 'tests/native/windows.ps1', 'tests/native/vhd.py']
   workflow_dispatch:
 permissions:
   contents: read

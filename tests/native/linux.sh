@@ -7,6 +7,12 @@ export LC_ALL=C
 out=$(realpath "$1")
 id=$2
 origin=$3
+profile=${4:-default}
+case "$id:$profile" in
+    minix[12]:14|minix[12]:30|*:default) ;;
+    *) exit 2 ;;
+esac
+echo "Native round trip $id profile=$profile origin=$origin"
 tools=$(realpath "$(dirname "$0")")
 cd "$out/media"
 mkdir mnt
@@ -31,7 +37,10 @@ case "$id" in
     xfs4) type=xfs; mkfs=(mkfs.xfs -f -m crc=0); check=(xfs_repair -n -f) ;;
     xfs) mkfs=(mkfs.xfs -f); check=(xfs_repair -n -f) ;;
     jfs) mkfs=(mkfs.jfs -q); check=(fsck.jfs -n) ;;
-    minix[123]) type=minix; size=16M; mkfs=(mkfs.minix "-${id:5}"); check=(fsck.minix -f) ;;
+    minix[123])
+        type=minix; size=16M; mkfs=(mkfs.minix "-${id:5}"); check=(fsck.minix -f)
+        if [[ $profile != default ]]; then mkfs+=(-n "$profile"); fi
+        ;;
     exfat) mkfs=(mkfs.exfat); check=(fsck.exfat -n) ;;
     fat12|fat16|fat32) type=vfat; mkfs=(mkfs.fat -F "${id:3}"); check=(fsck.fat -n)
         case "$id" in fat12) size=1440K ;; fat16) size=32M ;; esac ;;
@@ -54,6 +63,16 @@ if [[ $origin == native ]]; then
     truncate -s "$size" native.img
     "${mkfs[@]}" native.img
 fi
+check_width(){
+    if [[ $profile == default ]]; then return 0; fi
+    local magic
+    magic=$(od -An -tx2 -j1040 -N2 "$1" | tr -d '[:space:]')
+    case "$id:$profile:$magic" in
+        minix1:14:137f|minix1:30:138f|minix2:14:2468|minix2:30:2478) ;;
+        *) echo "Wrong MINIX name width $id $profile $magic"; return 1 ;;
+    esac
+}
+check_width "$origin.img"
 mount_image "$origin.img"
 if [[ $origin == provider ]]; then
     sudo cmp proof.bin mnt/PROOF.BIN
@@ -82,5 +101,6 @@ sudo test ! -e mnt/NEW.BIN
 sudo cmp keep.bin mnt/KEEP.BIN
 sudo cmp driver.bin mnt/PROOF.BIN
 cleanup
+check_width "$origin-back.img"
 "${check[@]}" "$origin-back.img"
-echo "KERNEL_ROUNDTRIP_PASS $id $origin"
+echo "KERNEL_ROUNDTRIP_PASS $id $origin profile=$profile"

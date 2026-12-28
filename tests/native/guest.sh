@@ -19,12 +19,20 @@ image=$(apt-cache depends linux-image-generic | awk '/Depends: linux-image-6[.]8
 test -n "$image"
 ver=${image#linux-image-}
 echo "Guest kernel $ver"
-apt-get -o Acquire::Retries=3 download "$image" "linux-modules-$ver" "linux-modules-extra-$ver" busybox-static
-mkdir -p packages root/{bin,sbin,dev,proc,sys,mnt,tmp,lib,usr/bin,usr/sbin}
-for deb in ./*.deb; do dpkg-deb -x "$deb" packages; done
-if [ ! -d packages/lib/modules ]; then ln -s usr/lib packages/lib; fi
-depmod -b "$work/packages" "$ver"
-busybox=$(find packages -name busybox -type f | head -1)
+# The job runs its virtual disks sequentially. Reuse only the kernel
+# and modules, rebuilding the isolated initramfs for each geometry.
+cache="$out/kernel-$ver"
+if [[ ! -f $cache/ready ]]; then
+    mkdir -p "$cache"
+    apt-get -o Acquire::Retries=3 download "$image" "linux-modules-$ver" "linux-modules-extra-$ver" busybox-static
+    for deb in ./*.deb; do dpkg-deb -x "$deb" "$cache"; done
+    if [[ ! -d $cache/lib/modules ]]; then ln -s usr/lib "$cache/lib"; fi
+    depmod -b "$cache" "$ver"
+    touch "$cache/ready"
+fi
+ln -s "$cache" packages
+mkdir -p root/{bin,sbin,dev,proc,sys,mnt,tmp,lib,usr/bin,usr/sbin}
+busybox=$(find "$cache" -name busybox -type f -print -quit)
 install -m755 "$busybox" root/bin/busybox
 ln -s busybox root/bin/sh
 mv expected root/expected
