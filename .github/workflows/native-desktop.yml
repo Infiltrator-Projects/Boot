@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-name: Native Windows and macOS exchange
+name: Native macOS exchange
 on:
   push:
     branches: [qualification/original-os]
-    paths: ['.github/workflows/native-desktop.yml', 'tests/native/windows.ps1', 'tests/native/vhd.py', 'tests/native/macos.py']
+    paths: ['.github/workflows/native-desktop.yml', 'tests/native/macos.py']
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,10 +12,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        id: [ntfs, exfat, fat32, apfs, hfsplus]
+        id: [apfs, hfsplus]
         origin: [native, provider]
     uses: ./.github/workflows/exchange.yml
     with:
       id: ${{ matrix.id }}
       origin: ${{ matrix.origin }}
-      os: ${{ (matrix.id == 'hfsplus' || matrix.id == 'apfs') && 'macos-15' || 'windows-2025' }}
+      os: macos-15

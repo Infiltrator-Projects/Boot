@@ -26,7 +26,17 @@ for attempt in range(2):
     assert re.fullmatch(r'/dev/disk[0-9]+',disk)
     try:
         info = plist('diskutil','info','-plist',disk)
-        assert info['Whole'] and info['TotalSize']==image.stat().st_size and not info['Internal']
+        # diskutil calls this WholeDisk on newer macOS releases. Verify the
+        # backing path independently before permitting any format operation.
+        print({k:info.get(k) for k in ('WholeDisk','Whole','TotalSize','Internal',
+               'DeviceIdentifier','VirtualOrPhysical','BusProtocol','Content')},flush=True)
+        images = plist('hdiutil','info','-plist')['images']
+        match = [record for record in images if 'image-path' in record and
+                 Path(record['image-path']).resolve()==image and
+                 any(d.get('dev-entry')==disk for d in record['system-entities'])]
+        assert len(match)==1 and info['DeviceIdentifier']==Path(disk).name
+        assert info.get('WholeDisk',info.get('Whole',False)) and info['TotalSize']==image.stat().st_size
+        assert info.get('VirtualOrPhysical')=='Virtual' or info.get('BusProtocol')=='Disk Image'
         if phase=='write' and origin=='native' and attempt==0:
             check_call(['sudo','newfs_apfs' if fs=='apfs' else 'newfs_hfs','-v','QA',disk])
         vol = disk
@@ -39,6 +49,7 @@ for attempt in range(2):
         check_call(['diskutil','mount',vol])
         try:
             details = plist('diskutil','info','-plist',vol)
+            print({k:details.get(k) for k in ('FilesystemType','MountPoint','DeviceIdentifier')},flush=True)
             assert details['FilesystemType']==('apfs' if fs=='apfs' else 'hfs')
             root = Path(details['MountPoint'])
             assert root.parent==Path('/Volumes')
