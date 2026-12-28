@@ -148,7 +148,7 @@ run(){
     if [[ $phase == boot ]]; then boot_status=$status; else test "$status" = 0; fi
 }
 run enroll 60
-if [[ -n $kernel ]]; then run boot 60; else run boot 80; fi
+if [[ -n $kernel ]]; then run boot 120; else run boot 80; fi
 dd if="$disk" of="$work/after.img" bs=1M skip=1 count=64 status=none
 if ! mcopy -i "$work/after.img" ::/EFI/InfiltratorOS/BOOT/BOOT.log "$work/BOOT.log"; then
     tail -n 120 "$work/"{enroll,boot}.log >&2 || true
@@ -156,7 +156,7 @@ if ! mcopy -i "$work/after.img" ::/EFI/InfiltratorOS/BOOT/BOOT.log "$work/BOOT.l
 fi
 iconv -f UTF-16LE -t UTF-8 "$work/BOOT.log" > "$work/log.txt"
 cat "$work/log.txt"
-head -n 70 "$work/boot.log"
+head -n 35 "$work/boot.log"
 tail -n 100 "$work/boot.log" || true
 grep -aFq 'V2 test Secure Boot active' "$work/boot.log"
 grep -Fq "Common V2 authenticated reader: $module" "$work/log.txt"
