@@ -59,6 +59,8 @@ elif [[ $# != 4 && $# != 3 ]]; then
     exit 2
 fi
 "$out/create" "$out/$id/"*.so "$id" "$host_sector" "$PWD/disk.img" "$file" "$out/random.bin"
+# On transfer, on-disk widths follow the formatter, not the guest.
+format_logical=${host_sector%e}
 if [[ $fs == hfs ]]; then
     map=$(od --endian=big -An -tu2 -j 1038 -N2 disk.img)
     test "$((map * 512))" -ge 4096
@@ -67,11 +69,11 @@ elif [[ $fs == omfs ]]; then
     block=$(od --endian=big -An -tu4 -j 276 -N4 disk.img)
     sys=$(od --endian=big -An -tu4 -j 284 -N4 disk.img)
     test "$block" -eq 4096
-    test "$sys" -eq "$((sector < 2048 ? 2048 : sector))"
+    test "$sys" -eq "$((format_logical < 2048 ? 2048 : format_logical))"
     echo "OMFS allocation block=$block system block=$sys"
 elif [[ $fs == udf ]]; then
-    block=$(od --endian=little -An -tu4 -j "$((97 * (sector < 2048 ? 2048 : sector) + 212))" -N4 disk.img)
-    test "$block" -eq "$((sector < 2048 ? 2048 : sector))"
+    block=$(od --endian=little -An -tu4 -j "$((97 * (format_logical < 2048 ? 2048 : format_logical) + 212))" -N4 disk.img)
+    test "$block" -eq "$((format_logical < 2048 ? 2048 : format_logical))"
     echo "UDF logical block size=$block"
 elif [[ $fs == hfsplus ]]; then
     attr=$(od -An -tu1 -j1030 -N1 disk.img)
