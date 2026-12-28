@@ -87,14 +87,19 @@ int main(int argc,char **argv)
     char name[4096];IfsFsEntryV2 entry={.structure_bytes=sizeof(entry),.name=name,.name_capacity=sizeof(name)};
     assert(core->stat(volume,"/",&entry)==IFS_FS_OK&&entry.type==IFS_FS_ENTRY_DIRECTORY);
     assert(core->stat(volume,argv[5],&entry)==IFS_FS_OK&&entry.type==IFS_FS_ENTRY_FILE&&entry.size_bytes==want_n);
-    assert(argv[5][0]=='/'&&!strchr(argv[5]+1,'/'));
+    const char *leaf=strrchr(argv[5],'/');
+    char parent[4096];
+    assert(leaf&&leaf[1]&&argv[5][0]=='/'&&(size_t)(leaf-argv[5])<sizeof parent);
+    size_t plen=leaf==argv[5]?1u:(size_t)(leaf-argv[5]);
+    memcpy(parent,argv[5],plen);parent[plen]=0;
+    assert(core->stat(volume,parent,&entry)==IFS_FS_OK&&entry.type==IFS_FS_ENTRY_DIRECTORY);
     unsigned found=0,ended=0;
     for(uint32_t i=0;i<10000;i++){
         entry=(IfsFsEntryV2){.structure_bytes=sizeof(entry),.name=name,.name_capacity=sizeof(name)};
-        int rc=core->directory_entry(volume,"/",i,&entry);
+        int rc=core->directory_entry(volume,parent,i,&entry);
         if(rc==IFS_FS_END){ended=1;break;}
         assert(rc==IFS_FS_OK&&entry.name_bytes<sizeof(name)&&!name[entry.name_bytes]);
-        if(!strcmp(name,argv[5]+1)){assert(entry.size_bytes==want_n);found++;}
+        if(!strcmp(name,leaf+1)){assert(entry.size_bytes==want_n);found++;}
     }
     assert(found==1&&ended);
     unsigned char buf[4093];
