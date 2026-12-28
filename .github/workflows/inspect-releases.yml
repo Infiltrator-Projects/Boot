@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Inspect candidate filesystem packages for BOOT
+on:
+  push:
+    branches: [main]
+    paths: ['tests/inspect-release.sh', '.github/workflows/inspect-releases.yml']
+  workflow_dispatch:
+    inputs:
+      repositories:
+        description: Space-separated filesystem repository names
+        default: Filesystem-Swap0 Filesystem-Swap1 Filesystem-QNX6 Filesystem-XFS4 Filesystem-XFS5
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compare the published package, source commit and extracted module
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORIES: ${{ inputs.repositories || 'Filesystem-Swap0 Filesystem-Swap1 Filesystem-QNX6 Filesystem-XFS4 Filesystem-XFS5' }}
+        run: |
+          read -r -a names <<< "$REPOSITORIES"
+          bash tests/inspect-release.sh "${names[@]}"
