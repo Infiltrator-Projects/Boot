@@ -2,7 +2,7 @@
 name: Boot 46 released profiles with signed test, distribution and project kernels
 on:
   push:
-    branches: [development/native-compatibility, qualification/native-boot-46]
+    branches: [development/native-compatibility, qualification/native-boot-46, qualification/original-os]
     paths:
       - '.github/workflows/released-boot.yml'
       - 'tests/released*'
