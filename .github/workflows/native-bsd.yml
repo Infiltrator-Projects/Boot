@@ -3,7 +3,7 @@ name: FreeBSD UFS native exchange
 on:
   push:
     branches: [qualification/original-os]
-    paths: ['.github/workflows/native-bsd.yml', 'tests/native/freebsd.sh']
+    paths: ['tests/native/exchange.tsv', '.github/workflows/native-bsd.yml', 'tests/native/freebsd.sh']
   workflow_dispatch:
 permissions:
   contents: read

@@ -19,7 +19,11 @@ trap cleanup EXIT
 dev=/dev/$md
 if test "$origin" = native && test "$3" = write; then newfs -O "$version" "$dev"; fi
 for pass in 1 2; do
-    mount -t ufs -o rw,nosuid,noexec "$dev" "$PWD/mnt"
+    if ! mount -t ufs -o rw,nosuid,noexec "$dev" "$PWD/mnt"; then
+        dmesg | tail -30
+        fsck_ffs -f -n "$dev" || true
+        exit 1
+    fi
     mounted=1
     if test "$3" = write; then
         if test "$pass" = 1; then

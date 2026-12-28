@@ -31,12 +31,31 @@ jobs:
           ref: 7144c0112fef8938c61a75549ba0ca692bb97206
           path: .common-v2
           persist-credentials: false
+      - name: Select driver revision for the operating system test
+        id: source
+        run: |
+          set -euo pipefail
+          awk -v id="$ID" '$1 == id {print "repo="$2;print "sha="$3;print "lib="$4}' tests/native/exchange.tsv >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.source.outputs.sha != ''
+        with:
+          repository: Infiltrator-Projects/${{ steps.source.outputs.repo }}
+          ref: ${{ steps.source.outputs.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: steps.source.outputs.sha != ''
+        with:
+          repository: Infiltrator-Projects/Libraries
+          ref: ${{ steps.source.outputs.lib }}
+          path: .driver-common
+          persist-credentials: false
       - run: |
           set -euo pipefail
           export COMMON_INCLUDE_DIR="$PWD/.common-v2/include"
           out="$RUNNER_TEMP/run"
           mkdir "$out"
-          bash tests/released-readers.sh "$out" "$ID"
+          bash tests/native/build-exchange.sh "$out" "$ID"
           bash tests/native/prepare.sh "$out" "$ID"
           if [[ $ORIGIN == native ]]; then
             rm "$out/media/provider.img"
@@ -99,12 +118,31 @@ jobs:
           ref: 7144c0112fef8938c61a75549ba0ca692bb97206
           path: .common-v2
           persist-credentials: false
+      - name: Select driver revision for the operating system test
+        id: source
+        run: |
+          set -euo pipefail
+          awk -v id="$ID" '$1 == id {print "repo="$2;print "sha="$3;print "lib="$4}' tests/native/exchange.tsv >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.source.outputs.sha != ''
+        with:
+          repository: Infiltrator-Projects/${{ steps.source.outputs.repo }}
+          ref: ${{ steps.source.outputs.sha }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: steps.source.outputs.sha != ''
+        with:
+          repository: Infiltrator-Projects/Libraries
+          ref: ${{ steps.source.outputs.lib }}
+          path: .driver-common
+          persist-credentials: false
       - run: |
           set -euo pipefail
           export COMMON_INCLUDE_DIR="$PWD/.common-v2/include"
           out="$RUNNER_TEMP/run"
           mkdir "$out"
-          bash tests/released-readers.sh "$out" "$ID"
+          bash tests/native/build-exchange.sh "$out" "$ID"
           mv media "$out/"
           bash tests/native/exchange.sh "$out" "$ID" "$ORIGIN"
           rm "$out/media/$ORIGIN.img"
