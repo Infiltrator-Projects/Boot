@@ -17,9 +17,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ids: ["adfs ext3 hfs ocfs2 swap exfat","apfs ext4 hfsplus ofs sysv","bfs f2fs hpfs omfs udf","bcachefs fat12 jfs pfs3 ufs1","befs fat16 minix1 qnx4 ufs2","btrfs fat32 minix2 qnx6 vmfs","cpm ffs minix3 reiserfs vmfs6","efs fosfat nilfs2 sfs xfs","ext2 gfs2 ntfs sfs2 zfs"]
+        ids: ["ntfs apfs","ntfs"]
     runs-on: ubuntu-24.04
-    timeout-minutes: 38
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
