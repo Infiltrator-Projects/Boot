@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from subprocess import check_output, check_call
 import sys
+import time
 
 fs, origin, phase = sys.argv[1:]
 assert fs in ('apfs', 'hfsplus') and origin in ('provider','native') and phase in ('write','verify')
@@ -18,6 +19,39 @@ def plist(*args):
 
 def compare(src, dest):
     check_call(['sudo','cmp',src,dest])
+
+def apfs_volume(disk, entities):
+    """Resolve a single attached raw image, including a synthesised disk."""
+    # hdiutil may return the APFS container before the virtual physical
+    # store. Restrict discovery to identifiers bound to the verified image.
+    names = {Path(e['dev-entry']).name for e in entities
+             if re.fullmatch(r'/dev/disk[0-9]+', e.get('dev-entry', ''))}
+    if Path(disk).name not in names:
+        raise RuntimeError('APFS attachment changed')
+    for _ in range(30):
+        related = []
+        for c in plist('diskutil','apfs','list','-plist').get('Containers', []):
+            stores = [s['DeviceIdentifier'] for s in c.get('PhysicalStores', [])]
+            ref = c.get('ContainerReference', '')
+            if ref in names or names.intersection(stores):
+                related.append((ref, stores, c.get('Volumes', [])))
+        if len(related) > 1:
+            raise RuntimeError('Multiple APFS containers for one test image')
+        if related:
+            ref, stores, volumes = related[0]
+            if len(stores) > 1 or len(volumes) > 1:
+                raise RuntimeError('Expected a single APFS store and volume')
+            if len(stores) == 1 and len(volumes) == 1:
+                target = volumes[0]['DeviceIdentifier']
+                if (not re.fullmatch(r'disk[0-9]+', ref) or
+                        not re.fullmatch(r'disk[0-9]+', stores[0]) or
+                        not re.fullmatch(re.escape(ref) + r's[0-9]+', target)):
+                    raise RuntimeError('Unexpected APFS device topology')
+                print('APFS store', stores[0], 'container', ref, 'volume', target, flush=True)
+                return '/dev/' + target
+        # Publishing the new container after newfs_apfs can be asynchronous.
+        time.sleep(0.5)
+    raise RuntimeError(f'APFS volume unavailable on attached devices {sorted(names)}')
 
 for attempt in range(2):
     devices = plist('hdiutil','attach','-nomount','-noverify','-noautoopen',
@@ -41,11 +75,7 @@ for attempt in range(2):
             check_call(['sudo','newfs_apfs' if fs=='apfs' else 'newfs_hfs','-v','QA',disk])
         vol = disk
         if fs=='apfs':
-            containers = plist('diskutil','apfs','list','-plist')['Containers']
-            related = [c for c in containers if any(s['DeviceIdentifier']==Path(disk).name
-                       for s in c['PhysicalStores'])]
-            assert len(related)==1 and len(related[0]['Volumes'])==1, related
-            vol = '/dev/'+related[0]['Volumes'][0]['DeviceIdentifier']
+            vol = apfs_volume(disk, match[0]['system-entities'])
         check_call(['diskutil','mount',vol])
         try:
             details = plist('diskutil','info','-plist',vol)
