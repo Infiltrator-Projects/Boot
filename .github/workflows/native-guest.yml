@@ -76,19 +76,21 @@ jobs:
                 printf '| %s | %s | %s | %s | %s |\n' "$id" "$variant" "$sector" "$physical" "$result" >> "$GITHUB_STEP_SUMMARY"
                 echo "::endgroup::"
               done
+              # A transfer exercises media formatted at 4Kn. Keep its
+              # result separate from direct guest geometry and retain the
+              # exact selector for every supported 4Kn formatter.
+              case "$id" in
+                omfs|adfs|qnx4|qnx6|bfs|efs|sysv|hpfs)
+                  if [[ " ${geometries[*]} " != *" 4096:4096 "* ]]; then continue; fi
+                  result=PASS
+                  if ! bash tests/native/guest.sh "$out" "$id" 512 4096 transfer; then
+                    echo "::error::Failed $id $variant 4Kn to 512e and back to 4Kn"
+                    failed=1
+                    result=FAIL
+                  fi
+                  printf '| %s | %s 4Kn transfer | 512 | 4096 | %s |\n' "$id" "$variant" "$result" >> "$GITHUB_STEP_SUMMARY"
+                  ;;
+              esac
             done
-            # Keep direct Linux failures above, even if this exchange works.
-            case "$id" in
-              omfs|adfs|qnx4|qnx6|bfs|efs|sysv|hpfs)
-                unset BOOT_TEST_FORMAT_VARIANT BOOT_TEST_SYSV_SELECTOR
-                result=PASS
-                if ! bash tests/native/guest.sh "$out" "$id" 512 4096 transfer; then
-                  echo "::error::Failed $id 4Kn to 512e and back to 4Kn"
-                  failed=1
-                  result=FAIL
-                fi
-                printf '| %s | 4Kn transfer | 512 | 4096 | %s |\n' "$id" "$result" >> "$GITHUB_STEP_SUMMARY"
-                ;;
-            esac
           done
           exit "$failed"

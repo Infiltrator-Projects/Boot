@@ -82,6 +82,13 @@ else
 fi
 sudo cp replacement.bin mnt/PROOF.BIN
 sudo cp keep.bin mnt/KEEP.BIN
+if [[ $id == jfs ]]; then
+    # Verify identity across the inode extent switch, including a file
+    # not modified by the provider. These numbers are guest fixture data.
+    sudo chown 1234:5678 mnt/KEEP.BIN
+    sudo chmod 0640 mnt/KEEP.BIN
+    sudo stat -c '%i %u %g %a %s %Y' mnt/KEEP.BIN > "$origin-neighbour"
+fi
 sudo sync -f "$PWD/mnt"
 cleanup
 mount_image "$origin.img"
@@ -90,7 +97,13 @@ sudo cmp keep.bin mnt/KEEP.BIN
 cleanup
 echo "OS_WRITE_PASS $id $origin"
 bash "$tools/exchange.sh" "$out" "$id" "$origin"
+if [[ $id == jfs ]]; then
+    bash "$tools/jfs-exchange.sh" "$out" "$origin"
+fi
 mount_image "$origin-back.img"
+if [[ $id == jfs ]]; then
+    sudo stat -c '%i %u %g %a %s %Y' mnt/KEEP.BIN | cmp "$origin-neighbour" -
+fi
 sudo cmp driver.bin mnt/PROOF.BIN
 sudo cmp keep.bin mnt/KEEP.BIN
 sudo cmp created.bin mnt/NEW.BIN

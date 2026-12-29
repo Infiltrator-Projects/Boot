@@ -307,7 +307,7 @@ case "$id" in
         ;;
 esac
 if [[ ${5:-} == transfer ]]; then
-    echo "GUEST_TRANSFER_PASS $id 4Kn -> 512e -> 4Kn"
+    echo "GUEST_TRANSFER_PASS $id 4Kn -> 512e -> 4Kn variant=${BOOT_TEST_SYSV_SELECTOR:-${BOOT_TEST_FORMAT_VARIANT:-default}}"
     exit 0
 fi
 echo "GUEST_EXCHANGE_PASS $id variant=${BOOT_TEST_SYSV_SELECTOR:-${BOOT_TEST_FORMAT_VARIANT:-default}} mode=$mode logical=$sector physical=$physical"
