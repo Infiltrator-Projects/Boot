@@ -448,7 +448,9 @@ jobs:
               mapfile -t packages < <(find .provider/dist -maxdepth 1 -type f -name '*.deb')
               test "${#packages[@]}" = 1
               dpkg-deb -x "${packages[0]}" /tmp/provider-package
-              carrier="/tmp/provider-package/System/Filesystems/$name.so"
+              carrier="/tmp/provider-package/System/Libraries/Filesystems/$name.so"
+              # Some source fixtures are pinned to the earlier package layout.
+              if [[ ! -f $carrier ]]; then carrier="/tmp/provider-package/System/Filesystems/$name.so"; fi
               ;;
             EFS|BFS)
               # actions/checkout leaves an empty directory for an uninitialised gitlink.
@@ -461,7 +463,9 @@ jobs:
               mapfile -t packages < <(find "$RUNNER_TEMP/provider-package" -maxdepth 1 -type f -name '*.deb')
               test "${#packages[@]}" = 1
               dpkg-deb -x "${packages[0]}" /tmp/provider-package
-              carrier="/tmp/provider-package/System/Filesystems/$name.so"
+              carrier="/tmp/provider-package/System/Libraries/Filesystems/$name.so"
+              # Some source fixtures are pinned to the earlier package layout.
+              if [[ ! -f $carrier ]]; then carrier="/tmp/provider-package/System/Filesystems/$name.so"; fi
               ;;
             QNX4|OMFS|QNX6|SysV|HPFS|UDF|ReiserFS|Fosfat|ADFS|BeFS)
               # actions/checkout leaves an empty directory for an uninitialised gitlink.

@@ -34,7 +34,10 @@ for id in "${ids[@]}"; do
     source_sha=$(dpkg-deb -f "$here/package.deb" X-Infiltrator-Source-Revision)
     [[ -z $source_sha || $source_sha == "$revision" ]]
     dpkg-deb -x "$here/package.deb" "$here/package"
-    mapfile -t drivers < <(find "$here/package/System/Filesystems" -maxdepth 1 -name '*.so')
+    directory="$here/package/System/Libraries/Filesystems"
+    # The pinned historical test corpus predates the library hierarchy.
+    if [[ ! -d "$directory" ]]; then directory="$here/package/System/Filesystems"; fi
+    mapfile -t drivers < <(find "$directory" -maxdepth 1 -name '*.so')
     [[ ${#drivers[@]} == 1 && -f ${drivers[0]} && ! -L ${drivers[0]} ]]
     driver=${drivers[0]}
     echo "$binary  $driver" | sha256sum -c -
